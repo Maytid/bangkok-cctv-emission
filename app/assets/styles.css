@@ -1,0 +1,179 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+html, body, [class*="css"] {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+header[data-testid="stHeader"] {
+    background: transparent;
+}
+
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 2rem;
+    max-width: 1380px;
+}
+
+h1 {
+    font-size: 1.75rem !important;
+    font-weight: 600 !important;
+    letter-spacing: -0.02em;
+    margin-bottom: 0.25rem !important;
+}
+
+div[data-testid="stMetric"] {
+    position: relative !important;
+    background-color: #141417;
+    border: 1px solid #27272A;
+    border-radius: 12px;
+    padding: 0.9rem 1.2rem;
+    height: 112px !important;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+}
+
+div[data-testid="stMetricLabel"] {
+    color: #A1A1AA !important;
+    font-size: 0.8rem !important;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+div[data-testid="stMetricValue"] {
+    font-size: 1.8rem !important;
+    font-weight: 600 !important;
+}
+
+div[data-testid="stMetricDelta"] {
+    position: absolute !important;
+    bottom: 1.15rem !important;
+    right: 1.2rem !important;
+    margin: 0 !important;
+}
+
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    border-color: #27272A !important;
+    border-radius: 12px !important;
+    background-color: #111114;
+}
+
+div[data-testid="stDeckGlJsonChart"] {
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid #27272A;
+}
+
+button[data-baseweb="tab"] {
+    font-size: 0.9rem !important;
+    font-weight: 500 !important;
+    padding-bottom: 0.6rem !important;
+    transition: color 0.2s ease !important;
+}
+
+div[data-testid="stButtonGroup"] button {
+    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.15s cubic-bezier(0.4, 0, 0.2, 1), filter 0.15s ease !important;
+}
+
+div[data-testid="stButtonGroup"] button:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.15);
+}
+
+div[data-testid="stButtonGroup"] button:active {
+    transform: scale(0.95);
+}
+
+div[data-testid="stButtonGroup"]:not(:has([role="radiogroup"])) > div:last-child {
+    min-height: 46px !important;
+    display: flex !important;
+    align-items: center !important;
+}
+
+div[data-testid="stButtonGroup"]:not(:has([role="radiogroup"])) button {
+    height: 36px !important;
+    min-height: 36px !important;
+    padding: 0 0.9rem !important;
+    font-size: 0.875rem !important;
+}
+
+div[data-testid="stButtonGroup"] [role="radiogroup"] {
+    position: relative !important;
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    gap: 0 !important;
+    width: 100% !important;
+    height: 46px !important;
+    background-color: #09090B !important;
+    border: 1px solid #27272A !important;
+    border-radius: 10px !important;
+    padding: 4px !important;
+    box-sizing: border-box !important;
+}
+
+div[data-testid="stButtonGroup"] [role="radiogroup"]::before {
+    content: "";
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    left: 4px;
+    width: calc((100% - 8px) / 3);
+    box-sizing: border-box;
+    background-color: rgba(245, 158, 11, 0.16);
+    border: 1px solid #F59E0B;
+    border-radius: 6px;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0;
+    transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.2s ease;
+}
+
+div[data-testid="stButtonGroup"] [role="radiogroup"]:has(> :nth-child(1)[aria-checked="true"])::before,
+div[data-testid="stButtonGroup"] [role="radiogroup"]:has(> :nth-child(1)[data-testid*="Active"])::before {
+    opacity: 1;
+    transform: translateX(0%);
+}
+
+div[data-testid="stButtonGroup"] [role="radiogroup"]:has(> :nth-child(2)[aria-checked="true"])::before,
+div[data-testid="stButtonGroup"] [role="radiogroup"]:has(> :nth-child(2)[data-testid*="Active"])::before {
+    opacity: 1;
+    transform: translateX(100%);
+}
+
+div[data-testid="stButtonGroup"] [role="radiogroup"]:has(> :nth-child(3)[aria-checked="true"])::before,
+div[data-testid="stButtonGroup"] [role="radiogroup"]:has(> :nth-child(3)[data-testid*="Active"])::before {
+    opacity: 1;
+    transform: translateX(200%);
+}
+
+div[data-testid="stButtonGroup"] [role="radiogroup"] > *,
+div[data-testid="stButtonGroup"] [role="radiogroup"] button {
+    width: 100% !important;
+    height: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 0.75rem !important;
+    font-size: 0.875rem !important;
+    justify-content: center !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+    position: relative !important;
+    z-index: 1 !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+}
+
+div[data-testid="stButtonGroup"] [role="radiogroup"] button:hover {
+    transform: none;
+}
+
+div[data-testid="stButtonGroup"] [role="radiogroup"] > :is([aria-checked="true"], [data-testid*="Active"]),
+div[data-testid="stButtonGroup"] [role="radiogroup"] button:is([aria-checked="true"], [data-testid*="Active"]) {
+    pointer-events: none !important;
+}
+
+div[data-testid="stSelectbox"] div[data-baseweb="select"] > div {
+    min-height: 46px !important;
+}
