@@ -1,12 +1,15 @@
 import pickle
+
+import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.metrics import make_scorer, mean_absolute_error
 from sklearn.model_selection import GridSearchCV, GroupKFold
 
-df = pd.read_csv("master_stress_test.csv")
+df = pd.read_csv("../archive/master.csv")
 dates = pd.to_datetime(df["date"])
 
-df["is_weekend"] = (dates.dt.dayofweek >= 5).astype(int)
+df["is_weekend"] = (dates.dt.day_of_week >= 5).astype(int)
 df["is_rush_hour"] = df["hour"].isin([7, 8, 9, 16, 17, 18, 19]).astype(int)
 df["is_night"] = (df["hour"] >= 18).astype(int)
 
@@ -23,6 +26,11 @@ FEATURES = [
     "is_night",
 ]
 
+TARGETS = ["pm2_5", "no2", "co"]
+
+for col in TARGETS:
+    df[f"LOGGED_{col}"] = np.log(df[col])
+
 X = df[FEATURES]
 cv_strategy = GroupKFold(n_splits=5)
 
@@ -33,28 +41,36 @@ param_grid = {
     "min_samples_leaf": [15, 30],
 }
 
-models = {} #to store multiple models
 
-#tune + fit a model for each target
-for target in ["no2", "co", "pm2_5"]:
-  y = df[target]
+def neg_unlog_mae_scorer(y_true, y_pred):
+    """TARGETS are logged so we use exp to get back the original MAE it used to be without log"""
+    true = np.exp(y_true)
+    pred = np.exp(y_pred)
+    return mean_absolute_error(pred, true)
 
-  grid_search = GridSearchCV(
-      estimator=HistGradientBoostingRegressor(random_state=42),
-      param_grid=param_grid,
-      cv=cv_strategy,
-      scoring="neg_mean_squared_error",
-      n_jobs=-1,
-  )
 
-  grid_search.fit(X, y, groups=df["camera_id"])
+models = {}  # to store multiple models
 
-  print(
-      f"{target.upper():5s} -> negMSE: {grid_search.best_score_:.3f} |"
-      f" {grid_search.best_params_}"
-  )
-  models[target] = grid_search.best_estimator_
+# tune + fit a model for each target
+for target in [f"LOGGED_{name}" for name in TARGETS]:
+    y = df[target]
 
-#save all 3 final models into one pickle file
-with open("models.pkl", "wb") as f:
-  pickle.dump(models, f)
+    grid_search = GridSearchCV(
+        estimator=HistGradientBoostingRegressor(random_state=42),
+        param_grid=param_grid,
+        cv=cv_strategy,
+        scoring=make_scorer(neg_unlog_mae_scorer, greater_is_better=False),
+        n_jobs=-1,
+    )
+
+    grid_search.fit(X, y, groups=df["camera_id"])
+
+    print(
+        f"{target.upper():5s} -> unlog_MAE: {-grid_search.best_score_:.3f} |"
+        f" {grid_search.best_params_}"
+    )
+    models[target] = grid_search.best_estimator_
+
+# # save all 3 final models into one pickle file
+# with open("models.pkl", "wb") as f:
+#     pickle.dump(models, f)
