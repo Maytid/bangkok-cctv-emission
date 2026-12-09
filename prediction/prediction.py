@@ -1,4 +1,4 @@
-import pickle
+# import pickle
 
 import numpy as np
 import pandas as pd
@@ -63,7 +63,7 @@ for target in [f"LOGGED_{name}" for name in TARGETS]:
         n_jobs=-1,
     )
 
-    grid_search.fit(X, y, groups=df["camera_id"])
+    grid_search.fit(X, y, groups=df["date"])
 
     print(
         f"{target.upper():5s} -> unlog_MAE: {-grid_search.best_score_:.3f} |"
