@@ -1,10 +1,11 @@
-# import pickle
+import pickle
 
 import numpy as np
+import optuna
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.metrics import make_scorer, mean_absolute_error
-from sklearn.model_selection import GridSearchCV, GroupKFold
+from sklearn.model_selection import GroupKFold, cross_val_score
 
 df = pd.read_csv("../archive/master.csv")
 dates = pd.to_datetime(df["date"])
@@ -34,13 +35,6 @@ for col in TARGETS:
 X = df[FEATURES]
 cv_strategy = GroupKFold(n_splits=5)
 
-param_grid = {
-    "learning_rate": [0.03, 0.05, 0.1],
-    "max_iter": [200, 350],
-    "max_leaf_nodes": [15, 31, 63],
-    "min_samples_leaf": [15, 30],
-}
-
 
 def neg_unlog_mae_scorer(y_true, y_pred):
     """TARGETS are logged so we use exp to get back the original MAE it used to be without log"""
@@ -49,28 +43,58 @@ def neg_unlog_mae_scorer(y_true, y_pred):
     return mean_absolute_error(pred, true)
 
 
+def suggest_params(trial: optuna.Trial) -> dict:
+    return {
+        "learning_rate": trial.suggest_float("learning_rate", 0.001, 0.1, log=True),
+        "max_iter": trial.suggest_int("max_iter", 100, 500),
+        "max_leaf_nodes": trial.suggest_categorical(
+            "max_leaf_nodes", [15, 31, 63, 127]
+        ),
+        "min_samples_leaf": trial.suggest_int("min_samples_leaf", 5, 50),
+    }
+
+
+# study.optimize's first parameter only takes in functions with signature asd(trial), so we have to pass 'y' in using this wrapper
+def make_objective(y: pd.Series):
+    def objective(trial: optuna.Trial) -> float:
+        params = suggest_params(trial)
+        model = HistGradientBoostingRegressor(random_state=42, **params)
+        scores = cross_val_score(
+            model,
+            X,
+            y,
+            cv=cv_strategy,
+            groups=df["date"],
+            scoring=make_scorer(neg_unlog_mae_scorer, greater_is_better=False),
+            n_jobs=-1,
+        )
+        return -scores.mean()  # MAE (lower is better)
+
+    return objective
+
+
+optuna.logging.set_verbosity(optuna.logging.WARNING)
+
 models = {}  # to store multiple models
 
 # tune + fit a model for each target
 for target in [f"LOGGED_{name}" for name in TARGETS]:
     y = df[target]
 
-    grid_search = GridSearchCV(
-        estimator=HistGradientBoostingRegressor(random_state=42),
-        param_grid=param_grid,
-        cv=cv_strategy,
-        scoring=make_scorer(neg_unlog_mae_scorer, greater_is_better=False),
-        n_jobs=-1,
+    study = optuna.create_study(
+        direction="minimize", sampler=optuna.samplers.TPESampler(seed=42)
     )
-
-    grid_search.fit(X, y, groups=df["date"])
+    study.optimize(make_objective(y), n_trials=100, show_progress_bar=True, n_jobs=-1)
 
     print(
-        f"{target.upper():5s} -> unlog_MAE: {-grid_search.best_score_:.3f} |"
-        f" {grid_search.best_params_}"
+        f"{target.upper():5s} -> CV unlog_MAE: {study.best_value:.3f} | {study.best_params}\n"
     )
-    models[target] = grid_search.best_estimator_
 
-# # save all 3 final models into one pickle file
-# with open("models.pkl", "wb") as f:
-#     pickle.dump(models, f)
+    # refit the best params on the full dataset (mirrors GridSearchCV refit=True)
+    best_model = HistGradientBoostingRegressor(random_state=42, **study.best_params)
+    best_model.fit(X, y)
+    models[target] = best_model
+
+# save all 3 final models into one pickle file
+with open("models.pkl", "wb") as f:
+    pickle.dump(models, f)
