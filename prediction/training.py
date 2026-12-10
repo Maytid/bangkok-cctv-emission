@@ -10,6 +10,8 @@ from sklearn.model_selection import GroupKFold, cross_val_score
 df = pd.read_csv("../YOLO/data_prep/data/master.csv")
 dates = pd.to_datetime(df["date"])
 
+# night time data cannot be trusted
+df = df[df["is_night"] == False]
 
 FEATURES = [
     "avg_vehicles",
@@ -23,7 +25,7 @@ FEATURES = [
     # "is_weekday",
     # "is_raining",
     "is_rush_hour",
-    "is_night",
+    # "is_night",
 ]
 
 TARGETS = ["pm2_5", "no2", "co"]
@@ -107,5 +109,4 @@ def main():
 
 
 if __name__ == "__main__":
-    # print("THIS IS WITH mean_conf AND is_raining")
     main()

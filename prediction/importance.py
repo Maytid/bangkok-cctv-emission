@@ -34,11 +34,12 @@ for target in TARGETS:
     y_train, y_test = y.loc[train_idx], y.loc[test_idx]
 
     model = HistGradientBoostingRegressor(**optuna_tuned_models[target].get_params())
+    print("\n")
     print(model)
     model.fit(X_train, y_train)
 
     mae = -scorer(model, X_test, y_test)  # scorer is negated, so flip back
-    print(f"\n=== {target} ===")
+    print(f"=== {target} ===")
     print(f"MAE (original units): {mae:.4f}")
 
     perm = permutation_importance(
