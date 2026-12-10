@@ -1,0 +1,63 @@
+HistGradientBoostingRegressor(early_stopping=True,
+                              learning_rate=0.0034963812615233735, max_iter=484,
+                              max_leaf_nodes=15, min_samples_leaf=14,
+                              random_state=42)
+
+=== LOGGED_pm2_5 ===
+MAE (original units): 3.5511
+             feature  perm_importance  perm_std
+rank                                           
+1           latitude           0.2600    0.0246
+2               hour           0.1311    0.0179
+3     wind_speed_kmh           0.1067    0.0103
+4       is_rush_hour           0.0594    0.0054
+5            rain_mm           0.0236    0.0030
+6       avg_vehicles           0.0000    0.0000
+7          mean_conf           0.0000    0.0000
+8        elevation_m           0.0000    0.0000
+9         is_raining           0.0000    0.0000
+10        is_weekday           0.0000    0.0000
+11          is_night           0.0000    0.0000
+12         longitude          -0.0145    0.0010
+HistGradientBoostingRegressor(early_stopping=True,
+                              learning_rate=0.003314553698431455, max_iter=336,
+                              max_leaf_nodes=15, min_samples_leaf=49,
+                              random_state=42)
+
+=== LOGGED_no2 ===
+MAE (original units): 5.3246
+             feature  perm_importance  perm_std
+rank                                           
+1               hour           1.0208    0.0415
+2           latitude           0.2133    0.0320
+3     wind_speed_kmh           0.0322    0.0096
+4       is_rush_hour           0.0301    0.0039
+5         is_raining           0.0000    0.0000
+6          mean_conf           0.0000    0.0000
+7       avg_vehicles           0.0000    0.0000
+8        elevation_m           0.0000    0.0000
+9           is_night           0.0000    0.0000
+10        is_weekday           0.0000    0.0000
+11         longitude          -0.0067    0.0022
+12           rain_mm          -0.2419    0.0233
+HistGradientBoostingRegressor(early_stopping=True,
+                              learning_rate=0.08704046692152187, max_iter=301,
+                              max_leaf_nodes=63, min_samples_leaf=9,
+                              random_state=42)
+
+=== LOGGED_co ===
+MAE (original units): 245.7054
+             feature  perm_importance  perm_std
+rank                                           
+1               hour         122.2176    4.8398
+2          longitude          40.9718    0.9329
+3     wind_speed_kmh          38.0528    4.5577
+4           latitude          25.7251    1.5980
+5            rain_mm           0.7890    1.2788
+6         is_raining           0.0000    0.0000
+7           is_night           0.0000    0.0000
+8         is_weekday           0.0000    0.0000
+9        elevation_m          -0.0144    0.0236
+10      avg_vehicles          -0.0467    0.1011
+11         mean_conf          -0.2520    0.0785
+12      is_rush_hour          -0.4128    0.2875

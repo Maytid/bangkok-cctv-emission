@@ -35,7 +35,7 @@ X = df[FEATURES]
 cv_strategy = GroupKFold(n_splits=5)
 
 
-def neg_unlog_mae_scorer(y_true, y_pred):
+def unlog_mae_scorer(y_true, y_pred):
     """TARGETS are logged so we use exp to get back the original MAE it used to be without log"""
     true = np.exp(y_true)
     pred = np.exp(y_pred)
@@ -57,14 +57,16 @@ def suggest_params(trial: optuna.Trial) -> dict:
 def make_objective(y: pd.Series):
     def objective(trial: optuna.Trial) -> float:
         params = suggest_params(trial)
-        model = HistGradientBoostingRegressor(random_state=42, **params)
+        model = HistGradientBoostingRegressor(
+            random_state=42, **params, early_stopping=True
+        )
         scores = cross_val_score(
             model,
             X,
             y,
             cv=cv_strategy,
             groups=df["date"],
-            scoring=make_scorer(neg_unlog_mae_scorer, greater_is_better=False),
+            scoring=make_scorer(unlog_mae_scorer, greater_is_better=False),
             n_jobs=-1,
         )
         return -scores.mean()  # MAE (lower is better)
@@ -93,7 +95,9 @@ def main():
         )
 
         # refit the best params on the full dataset (mirrors GridSearchCV refit=True)
-        best_model = HistGradientBoostingRegressor(random_state=42, **study.best_params)
+        best_model = HistGradientBoostingRegressor(
+            random_state=42, early_stopping=True, **study.best_params
+        )
         best_model.fit(X, y)
         models[target] = best_model
 
