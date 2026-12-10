@@ -270,11 +270,6 @@ if page == "Overview":
     m3.metric("Active Cameras", f"{active_cams:,}", border=True)
     m4.metric("Avg Detection Confidence", f"{avg_conf:.1%}", border=True)
 
-    report_note(
-        "This dashboard puts together one week of Bangkok data (Aug 25 to Aug 31, 2026) from 100 BMA traffic cameras, Air4Thai pollution readings, and Open-Meteo weather inputs. Across all 9,889 hourly rows from 06:00 to 20:00, citywide averages sit at 13.28 µg/m³ for NO2, 851.49 µg/m³ for CO, 6.54 µg/m³ for PM2.5, and 9.45 vehicles per frame, with average YOLO confidence at 52.1%. Honestly, one week is a short snapshot and the data has its quirks, but the daily pattern is still pretty obvious: air quality gets much worse in the late afternoon and evening, especially on calm-wind days like Monday Aug 31.",
-        label="Executive summary",
-    )
-
     st.divider()
 
     st.subheader(f"{target_label} Temporal Heatmap")
@@ -285,26 +280,14 @@ if page == "Overview":
         with ht2:
             top_n = st.slider("Cameras to show", 5, 25, 12, key="overview_hm_n")
             heatmap_chart(filtered_df, target_label, top_n)
-    report_note(
-        "Most of the dark hotspots sit in the 17:00 to 20:00 band rather than midday. Looking across the seven days, Tuesday Aug 25 had the worst NO2 (18.18 µg/m³) and PM2.5 (10.72 µg/m³), while Monday Aug 31 spiked hard on CO (1,479.85 µg/m³) and nearly matched Tuesday on NO2 (18.06 µg/m³) because wind speed dropped to 5.11 km/h. Thursday Aug 27 was the cleanest day overall. The camera-by-hour tab also shows that several cameras in the same area heat up at the exact same hours, since nearby roads share the same local air monitoring readings.",
-        label="Heatmap takeaway",
-    )
 
     st.subheader(f"When is {target_label} the highest?")
     with st.container(border=True):
         peak_hour_chart(filtered_df, target_label, stat)
-    report_note(
-        "Traffic and pollution do not peak at the exact same time. Detected car counts climb fast by 08:00 (10.23 vehicles per frame), stay busy all afternoon, and peak at 17:00 (10.95). All three pollutants have a small morning bump around 07:00 to 08:00, dip around noon when wind picks up, and then shoot up to their highest point at 19:00 (NO2 at 28.67 µg/m³, CO at 1,879.10 µg/m³, PM2.5 at 11.60 µg/m³). Weekdays average more traffic (9.92 vs 8.30 vehicles/frame), higher NO2 (14.16 vs 11.11), and higher PM2.5 (6.87 vs 5.71). CO actually ran slightly higher on the weekend (889.25 vs 836.23), mostly because wind slowed down on Sunday.",
-        label="Peak hours",
-    )
 
     st.subheader(f"Which road is {target_label} the highest?")
     with st.container(border=True):
         top_roads_chart(filtered_df, target_label, stat, top_n=10)
-    report_note(
-        "The highest pollution numbers cluster around north-central Bangkok, especially along Ratchada-Lat Phrao, Kamphaeng Phet, and Ratchayothin (cameras #127, #1070, #225, #137, and #135 all average around 18.5 to 18.7 µg/m³ for NO2 and 10.65 µg/m³ for PM2.5). For CO, Mahadthai (#939) and Ha Yaek Lat Phrao (#141) top the chart above 1,180 µg/m³, while outer western roads on Phutthamonthon Sai 2 (#1188 and #529) sit way down around 350 to 367 µg/m³. One thing that caught us off guard is that the roads with the most cars on camera, like Victory Monument (#11 at 18.49 vehicles/frame) and Phaya Thai (#277 at 18.28), are not always the ones with the worst recorded pollution.",
-        label="Top roads",
-    )
 
     st.subheader(f"Best time to travel (lowest {target_label})")
     with st.container(border=True):
@@ -337,10 +320,6 @@ if page == "Overview":
                 border=True,
             )
             b3.metric("Lowest vs. Peak", f"-{drop_pct:.1f}%", border=True)
-    report_note(
-        "If you want cleaner air, midday is easily the safest window. Citywide NO2 hits its lowest point at 12:00 (7.50 µg/m³, down 73.8% from the 19:00 peak), CO also bottoms out at 12:00 (454.48 µg/m³, down 75.8%), and PM2.5 is lowest at 06:00 (4.17 µg/m³, down 64.1%) with another dip at noon (4.83 µg/m³). If you only care about dodging traffic, going out at 06:00 (7.17 vehicles/frame) beats the rest of the daytime window. The evening drop in cars on this chart after 18:00 looks nice at first glance, but it is mostly a camera detection issue, not empty roads.",
-        label="Commuter takeaway",
-    )
 
     with st.expander("Inspect Filtered Dataset"):
         st.dataframe(filtered_df, hide_index=True, width="stretch", height=280)
@@ -459,11 +438,6 @@ elif page == "Map":
                     ].sort_values(by=col_name, ascending=False)
                     top.columns = ["Location", metric, "Vehicles", "Elev (m)"]
                     st.dataframe(top, hide_index=True, width="stretch", height=505)
-
-    report_note(
-        "On the map, the reddest spots for NO2 and PM2.5 pack into the Chatuchak, Lat Phrao, and Ratchayothin corridor, while CO spreads across Lat Phrao, Huai Khwang, and Mahadthai before dropping off sharply toward Thon Buri and Phutthamonthon Sai 2. You will also notice whole groups of nearby cameras showing almost the exact same pollutant numbers even when their vehicle counts look completely different. That happens because air quality readings cover a much wider area than a single street camera, so two intersections a few hundred meters apart can have very different traffic while logging nearly identical air quality.",
-        label="Spatial hotspots",
-    )
 
 
 elif page == "Data Insights":
@@ -705,7 +679,9 @@ elif page == "Prediction":
                 sim_lat = float(cam_geo.loc[sim_cid, "latitude"])
                 sim_lon = float(cam_geo.loc[sim_cid, "longitude"])
             with sim_c2:
-                sim_hour = st.slider("Daytime Hour", 6, 17, 8, format="%d:00", key="sim_hr")
+                sim_hour = st.slider(
+                    "Daytime Hour", 6, 17, 8, format="%d:00", key="sim_hr"
+                )
                 default_rush = sim_hour in [7, 8, 9, 16, 17]
                 sim_rush = st.checkbox("Rush Hour", value=default_rush, key="sim_rush")
             with sim_c3:
@@ -717,7 +693,9 @@ elif page == "Prediction":
                     step=0.5,
                     key="sim_veh",
                 )
-                sim_conf = st.slider("YOLO Confidence", 0.30, 0.95, 0.72, step=0.01, key="sim_conf")
+                sim_conf = st.slider(
+                    "YOLO Confidence", 0.30, 0.95, 0.72, step=0.01, key="sim_conf"
+                )
             with sim_c4:
                 sim_wind = st.slider(
                     "Wind Speed (km/h)",
@@ -823,14 +801,28 @@ elif page == "Prediction":
 
             sl, sr = st.columns([1.35, 1.0])
             with sl:
-                st.caption(f"Actual vs. Predicted {sp_pollutant} on Held-Out Cameras (5-Fold GroupKFold by Camera)")
+                st.caption(
+                    f"Actual vs. Predicted {sp_pollutant} on Held-Out Cameras (5-Fold GroupKFold by Camera)"
+                )
                 spatial_actual_vs_pred_chart(df_spatial_oof, sp_pollutant)
             with sr:
                 st.caption("Spatial Cross-Validation Summary (All Targets)")
                 stbl = df_spatial[
-                    ["pollutant", "spatial_r2", "spatial_mae", "spatial_rmse", "spatial_dummy_mae"]
+                    [
+                        "pollutant",
+                        "spatial_r2",
+                        "spatial_mae",
+                        "spatial_rmse",
+                        "spatial_dummy_mae",
+                    ]
                 ].copy()
-                stbl.columns = ["Pollutant", "Spatial R²", "Spatial MAE", "Spatial RMSE", "Dummy MAE"]
+                stbl.columns = [
+                    "Pollutant",
+                    "Spatial R²",
+                    "Spatial MAE",
+                    "Spatial RMSE",
+                    "Dummy MAE",
+                ]
                 stbl["Spatial R²"] = stbl["Spatial R²"].map(lambda x: f"{x:.3f}")
                 stbl["Spatial MAE"] = stbl["Spatial MAE"].map(lambda x: f"{x:,.3f}")
                 stbl["Spatial RMSE"] = stbl["Spatial RMSE"].map(lambda x: f"{x:,.3f}")
@@ -850,9 +842,11 @@ elif page == "Prediction":
     with st.container(border=True):
         if df_base is not None and not df_base.empty:
             order = ["NO2", "CO", "PM2.5"]
-            ordered = df_base.set_index("pollutant").reindex(
-                [p for p in order if p in df_base["pollutant"].values]
-            ).reset_index()
+            ordered = (
+                df_base.set_index("pollutant")
+                .reindex([p for p in order if p in df_base["pollutant"].values])
+                .reset_index()
+            )
 
             b_cols = st.columns(len(ordered))
             for idx, r in ordered.iterrows():
@@ -864,7 +858,9 @@ elif page == "Prediction":
                     border=True,
                 )
 
-            st.caption("5-Fold GroupKFold (by Date) Model MAE vs. Dummy Median Baseline MAE")
+            st.caption(
+                "5-Fold GroupKFold (by Date) Model MAE vs. Dummy Median Baseline MAE"
+            )
             baseline_comparison_chart(ordered)
 
             tbl = ordered[
@@ -887,11 +883,21 @@ elif page == "Prediction":
                 "Improvement vs. Dummy",
                 "Model MAE / Mean",
             ]
-            tbl["Target Mean (µg/m³)"] = tbl["Target Mean (µg/m³)"].map(lambda x: f"{x:,.3f}")
-            tbl["Dummy Median MAE (µg/m³)"] = tbl["Dummy Median MAE (µg/m³)"].map(lambda x: f"{x:,.3f}")
-            tbl["Model CV MAE (µg/m³)"] = tbl["Model CV MAE (µg/m³)"].map(lambda x: f"{x:,.3f}")
-            tbl["MAE Saved (µg/m³)"] = tbl["MAE Saved (µg/m³)"].map(lambda x: f"{x:,.3f}")
-            tbl["Improvement vs. Dummy"] = tbl["Improvement vs. Dummy"].map(lambda x: f"-{x:.2f}%")
+            tbl["Target Mean (µg/m³)"] = tbl["Target Mean (µg/m³)"].map(
+                lambda x: f"{x:,.3f}"
+            )
+            tbl["Dummy Median MAE (µg/m³)"] = tbl["Dummy Median MAE (µg/m³)"].map(
+                lambda x: f"{x:,.3f}"
+            )
+            tbl["Model CV MAE (µg/m³)"] = tbl["Model CV MAE (µg/m³)"].map(
+                lambda x: f"{x:,.3f}"
+            )
+            tbl["MAE Saved (µg/m³)"] = tbl["MAE Saved (µg/m³)"].map(
+                lambda x: f"{x:,.3f}"
+            )
+            tbl["Improvement vs. Dummy"] = tbl["Improvement vs. Dummy"].map(
+                lambda x: f"-{x:.2f}%"
+            )
             tbl["Model MAE / Mean"] = tbl["Model MAE / Mean"].map(lambda x: f"{x:.1f}%")
             st.dataframe(tbl, hide_index=True, use_container_width=True)
         else:
@@ -937,7 +943,9 @@ elif page == "Prediction":
                 border=True,
             )
             k2.metric(
-                f"Held-Out Split MAE ({fi_pollutant})", f"{mae_val:,.4f} µg/m³", border=True
+                f"Held-Out Split MAE ({fi_pollutant})",
+                f"{mae_val:,.4f} µg/m³",
+                border=True,
             )
             k3.metric(
                 "Traffic (`avg_vehicles`) Gain",
@@ -960,7 +968,12 @@ elif page == "Prediction":
     # 5. Error Analysis
     st.subheader("When and where does the model get it wrong?")
     with st.container(border=True):
-        if df_err_hr is not None and not df_err_hr.empty and df_err_cam is not None and not df_err_cam.empty:
+        if (
+            df_err_hr is not None
+            and not df_err_hr.empty
+            and df_err_cam is not None
+            and not df_err_cam.empty
+        ):
             er_sel, _ = st.columns([1.1, 2.0])
             with er_sel:
                 er_pollutant = (
