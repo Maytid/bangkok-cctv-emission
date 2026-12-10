@@ -1,0 +1,4 @@
+pollutant,target_col,best_trial,n_trials,learning_rate,max_iter,max_leaf_nodes,min_samples_leaf,mae_original_units,cv_mae_rounded,dummy_mae,mean_y,tuning_time_sec
+PM2.5,pm2_5,133,150,0.004031878697941905,189,15,31,2.29477,2.295,2.449,5.775,20
+NO2,no2,138,150,0.002325690717061875,222,15,16,3.15745,3.157,3.624,10.487,23
+CO,co,80,150,0.0046946802485339795,416,31,47,190.789,190.789,227.14,620.534,46

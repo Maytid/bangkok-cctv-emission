@@ -1,0 +1,4 @@
+pollutant,target_col,mean_y,dummy_mae,model_cv_mae,mae_reduction,improvement_pct,dummy_mae_pct_of_mean,model_mae_pct_of_mean,beats_dummy
+PM2.5,pm2_5,5.775,2.449,2.29477,0.15423,6.3,42.41,39.74,True
+NO2,no2,10.487,3.624,3.15745,0.46655,12.87,34.56,30.11,True
+CO,co,620.534,227.14,190.789,36.351,16.0,36.6,30.75,True

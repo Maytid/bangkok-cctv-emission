@@ -32,12 +32,24 @@ CORR_FACTORS = [
     ("wind_speed_kmh", "Wind"),
 ]
 
-DAY_ORDER = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
+DAY_ORDER = [
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+]
 
 
 def resolve_target(df, target):
     col, label, color = TARGET_META[target]
-    if target == "Vehicles" and "total_vehicles" in df.columns and "avg_vehicles" not in df.columns:
+    if (
+        target == "Vehicles"
+        and "total_vehicles" in df.columns
+        and "avg_vehicles" not in df.columns
+    ):
         return "total_vehicles", "Total Vehicles", color
     return col, label, color
 
@@ -137,7 +149,12 @@ def cam_chart(df, metric):
         alt.Chart(h)
         .mark_line(color="#F59E0B", strokeWidth=2.4, point=True)
         .encode(
-            x=alt.X("hour:Q", title="Hour", scale=xscale, axis=alt.Axis(tickMinStep=2, labelExpr="datum.value + ':00'")),
+            x=alt.X(
+                "hour:Q",
+                title="Hour",
+                scale=xscale,
+                axis=alt.Axis(tickMinStep=2, labelExpr="datum.value + ':00'"),
+            ),
             y=alt.Y(f"{col}:Q", title=metric, axis=alt.Axis(titleColor="#F59E0B")),
             tooltip=[
                 alt.Tooltip("hour_label:N", title="Hour"),
@@ -148,11 +165,15 @@ def cam_chart(df, metric):
 
     layers = []
     if hi >= 18:
-        shade = alt.Chart(pd.DataFrame([{"s": 18, "e": hi}])).mark_rect(color="#71717A", opacity=0.18).encode(
-            x=alt.X("s:Q", scale=xscale), x2="e:Q"
+        shade = (
+            alt.Chart(pd.DataFrame([{"s": 18, "e": hi}]))
+            .mark_rect(color="#71717A", opacity=0.18)
+            .encode(x=alt.X("s:Q", scale=xscale), x2="e:Q")
         )
-        rule = alt.Chart(pd.DataFrame([{"x": 18}])).mark_rule(color="#A1A1AA", strokeDash=[4, 4], strokeWidth=1.5).encode(
-            x=alt.X("x:Q", scale=xscale)
+        rule = (
+            alt.Chart(pd.DataFrame([{"x": 18}]))
+            .mark_rule(color="#A1A1AA", strokeDash=[4, 4], strokeWidth=1.5)
+            .encode(x=alt.X("x:Q", scale=xscale))
         )
         layers += [shade, rule]
 
@@ -179,7 +200,13 @@ def cam_corr_chart(df, metric):
             continue
         r = df[col].corr(df[c])
         if pd.notna(r):
-            rows.append({"Factor": name, "r": float(r), "Sign": "Positive" if r >= 0 else "Negative"})
+            rows.append(
+                {
+                    "Factor": name,
+                    "r": float(r),
+                    "Sign": "Positive" if r >= 0 else "Negative",
+                }
+            )
 
     if not rows:
         st.info("Not enough variation to calculate correlations.")
@@ -192,11 +219,21 @@ def cam_corr_chart(df, metric):
         .encode(
             x=alt.X("r:Q", title="Correlation (r)", scale=alt.Scale(domain=[-1, 1])),
             y=alt.Y("Factor:N", sort=cdf["Factor"].tolist(), title=None),
-            color=alt.Color("Sign:N", scale=alt.Scale(domain=["Positive", "Negative"], range=["#2DD4BF", "#F59E0B"]), legend=None),
+            color=alt.Color(
+                "Sign:N",
+                scale=alt.Scale(
+                    domain=["Positive", "Negative"], range=["#2DD4BF", "#F59E0B"]
+                ),
+                legend=None,
+            ),
             tooltip=["Factor:N", alt.Tooltip("r:Q", title="r", format="+.2f")],
         )
     )
-    zero = alt.Chart(pd.DataFrame([{"x": 0}])).mark_rule(color="#52525B", strokeWidth=1).encode(x="x:Q")
+    zero = (
+        alt.Chart(pd.DataFrame([{"x": 0}]))
+        .mark_rule(color="#52525B", strokeWidth=1)
+        .encode(x="x:Q")
+    )
 
     chart = (
         alt.layer(bars, zero)
@@ -226,32 +263,62 @@ def peak_hour_chart(df, target, stat):
 
     if "is_weekday" in df.columns and df["is_weekday"].nunique() > 1:
         d = df.copy()
-        d["Day Type"] = d["is_weekday"].astype(bool).map({True: "Weekday", False: "Weekend"})
+        d["Day Type"] = (
+            d["is_weekday"].astype(bool).map({True: "Weekday", False: "Weekend"})
+        )
         split = d.groupby(["Day Type", "hour"], as_index=False)[col].agg(stat)
         split, _ = add_hour_label(split)
         lines = (
             alt.Chart(split)
             .mark_line(strokeWidth=2.5, point=True)
             .encode(
-                x=alt.X("hour:Q", title="Hour", scale=xscale, axis=alt.Axis(tickMinStep=1, labelExpr="datum.value + ':00'")),
+                x=alt.X(
+                    "hour:Q",
+                    title="Hour",
+                    scale=xscale,
+                    axis=alt.Axis(tickMinStep=1, labelExpr="datum.value + ':00'"),
+                ),
                 y=alt.Y(f"{col}:Q", title=label),
-                color=alt.Color("Day Type:N", scale=alt.Scale(domain=["Weekday", "Weekend"], range=[color, "#2DD4BF"])),
-                tooltip=["Day Type:N", alt.Tooltip("hour_label:N", title="Hour"), alt.Tooltip(f"{col}:Q", title=label, format=".2f")],
+                color=alt.Color(
+                    "Day Type:N",
+                    scale=alt.Scale(
+                        domain=["Weekday", "Weekend"], range=[color, "#2DD4BF"]
+                    ),
+                ),
+                tooltip=[
+                    "Day Type:N",
+                    alt.Tooltip("hour_label:N", title="Hour"),
+                    alt.Tooltip(f"{col}:Q", title=label, format=".2f"),
+                ],
             )
         )
     else:
         lines = (
             alt.Chart(h)
-            .mark_line(color=color, strokeWidth=2.6, point=alt.OverlayMarkDef(color=color, size=55))
+            .mark_line(
+                color=color,
+                strokeWidth=2.6,
+                point=alt.OverlayMarkDef(color=color, size=55),
+            )
             .encode(
-                x=alt.X("hour:Q", title="Hour", scale=xscale, axis=alt.Axis(tickMinStep=1, labelExpr="datum.value + ':00'")),
+                x=alt.X(
+                    "hour:Q",
+                    title="Hour",
+                    scale=xscale,
+                    axis=alt.Axis(tickMinStep=1, labelExpr="datum.value + ':00'"),
+                ),
                 y=alt.Y(f"{col}:Q", title=label),
-                tooltip=[alt.Tooltip("hour_label:N", title="Hour"), alt.Tooltip(f"{col}:Q", title=label, format=".2f")],
+                tooltip=[
+                    alt.Tooltip("hour_label:N", title="Hour"),
+                    alt.Tooltip(f"{col}:Q", title=label, format=".2f"),
+                ],
             )
         )
 
-    peak_rule = alt.Chart(pd.DataFrame([{"x": peak_hr}])).mark_rule(color=color, strokeDash=[4, 4], strokeWidth=1.5).encode(
-        x=alt.X("x:Q", scale=xscale)
+    peak_rule = (
+        alt.Chart(pd.DataFrame([{"x": peak_hr}]))
+        .mark_rule(color=color, strokeDash=[4, 4], strokeWidth=1.5)
+        .encode(x=alt.X("x:Q", scale=xscale))
     )
 
     chart = (
@@ -262,7 +329,9 @@ def peak_hour_chart(df, target, stat):
         .configure_legend(orient="bottom", labelColor="#D4D4D8", title=None)
     )
     st.altair_chart(chart, width="stretch")
-    st.caption(f"Peak {target} occurs at {peak_hr}:00 ({peak_row[col]:.2f} {label.split(' ')[-1] if '(' in label else ''}).".strip())
+    st.caption(
+        f"Peak {target} occurs at {peak_hr}:00 ({peak_row[col]:.2f} {label.split(' ')[-1] if '(' in label else ''}).".strip()
+    )
 
 
 def top_roads_chart(df, target, stat, top_n=10):
@@ -273,14 +342,18 @@ def top_roads_chart(df, target, stat, top_n=10):
     col, label, color = resolve_target(df, target)
     agg = df.groupby(["camera_id", "location_detail"], as_index=False)[col].agg(stat)
     top = agg.nlargest(top_n, col).copy()
-    top["cam_label"] = top["location_detail"] + " (#" + top["camera_id"].astype(str) + ")"
+    top["cam_label"] = (
+        top["location_detail"] + " (#" + top["camera_id"].astype(str) + ")"
+    )
 
     chart = (
         alt.Chart(top)
         .mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4, color=color)
         .encode(
             x=alt.X(f"{col}:Q", title=label),
-            y=alt.Y("cam_label:N", sort="-x", title=None, axis=alt.Axis(labelLimit=220)),
+            y=alt.Y(
+                "cam_label:N", sort="-x", title=None, axis=alt.Axis(labelLimit=220)
+            ),
             tooltip=[
                 alt.Tooltip("location_detail:N", title="Location"),
                 alt.Tooltip(f"{col}:Q", title=label, format=".2f"),
@@ -322,11 +395,19 @@ def best_time_chart(df, target, stat):
         alt.Chart(h)
         .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
         .encode(
-            x=alt.X("hour_label:O", sort=hour_order, title="Hour of Day", axis=alt.Axis(labelAngle=0)),
+            x=alt.X(
+                "hour_label:O",
+                sort=hour_order,
+                title="Hour of Day",
+                axis=alt.Axis(labelAngle=0),
+            ),
             y=alt.Y(f"{col}:Q", title=label),
             color=alt.Color(
                 "Status:N",
-                scale=alt.Scale(domain=["Lowest (Best)", "Highest (Worst)", "Other"], range=["#2DD4BF", "#F59E0B", "#3F3F46"]),
+                scale=alt.Scale(
+                    domain=["Lowest (Best)", "Highest (Worst)", "Other"],
+                    range=["#2DD4BF", "#F59E0B", "#3F3F46"],
+                ),
                 legend=alt.Legend(orient="bottom", title=None, labelColor="#D4D4D8"),
             ),
             tooltip=[
@@ -368,7 +449,9 @@ def corr_matrix_chart(df):
         .encode(
             x=alt.X("Var1:N", sort=order, title=None, axis=alt.Axis(labelAngle=-30)),
             y=alt.Y("Var2:N", sort=order, title=None),
-            color=alt.Color("r:Q", title="r", scale=alt.Scale(scheme="yelloworangered")),
+            color=alt.Color(
+                "r:Q", title="r", scale=alt.Scale(scheme="yelloworangered")
+            ),
             tooltip=["Var1:N", "Var2:N", alt.Tooltip("r:Q", format="+.2f")],
         )
     )
@@ -379,7 +462,9 @@ def corr_matrix_chart(df):
             x=alt.X("Var1:N", sort=order),
             y=alt.Y("Var2:N", sort=order),
             text=alt.Text("r:Q", format=".2f"),
-            color=alt.condition("abs(datum.r) > 0.45", alt.value("#FFFFFF"), alt.value("#D4D4D8")),
+            color=alt.condition(
+                "abs(datum.r) > 0.45", alt.value("#FFFFFF"), alt.value("#D4D4D8")
+            ),
         )
     )
 
@@ -407,8 +492,15 @@ def confidence_hour_chart(df):
         alt.Chart(h)
         .mark_line(color="#2DD4BF", strokeWidth=2.5, point=True)
         .encode(
-            x=alt.X("hour:Q", title="Hour", scale=xscale, axis=alt.Axis(tickMinStep=1, labelExpr="datum.value + ':00'")),
-            y=alt.Y("mean_conf:Q", title="Avg YOLO Confidence", scale=alt.Scale(zero=False)),
+            x=alt.X(
+                "hour:Q",
+                title="Hour",
+                scale=xscale,
+                axis=alt.Axis(tickMinStep=1, labelExpr="datum.value + ':00'"),
+            ),
+            y=alt.Y(
+                "mean_conf:Q", title="Avg YOLO Confidence", scale=alt.Scale(zero=False)
+            ),
             tooltip=[
                 alt.Tooltip("hour_label:N", title="Hour"),
                 alt.Tooltip("mean_conf:Q", title="Confidence", format=".3f"),
@@ -418,11 +510,15 @@ def confidence_hour_chart(df):
 
     layers = []
     if hi >= 18:
-        shade = alt.Chart(pd.DataFrame([{"s": 18, "e": hi}])).mark_rect(color="#71717A", opacity=0.18).encode(
-            x=alt.X("s:Q", scale=xscale), x2="e:Q"
+        shade = (
+            alt.Chart(pd.DataFrame([{"s": 18, "e": hi}]))
+            .mark_rect(color="#71717A", opacity=0.18)
+            .encode(x=alt.X("s:Q", scale=xscale), x2="e:Q")
         )
-        rule = alt.Chart(pd.DataFrame([{"x": 18}])).mark_rule(color="#A1A1AA", strokeDash=[4, 4], strokeWidth=1.5).encode(
-            x=alt.X("x:Q", scale=xscale)
+        rule = (
+            alt.Chart(pd.DataFrame([{"x": 18}]))
+            .mark_rule(color="#A1A1AA", strokeDash=[4, 4], strokeWidth=1.5)
+            .encode(x=alt.X("x:Q", scale=xscale))
         )
         layers += [shade, rule]
 
@@ -451,10 +547,17 @@ def hourly_chart(df, pollutant, stat):
     xscale = alt.Scale(domain=[lo, hi], nice=False)
 
     base = alt.Chart(d).encode(
-        x=alt.X("hour:Q", title="Hour", scale=xscale, axis=alt.Axis(tickMinStep=1, labelExpr="datum.value + ':00'"))
+        x=alt.X(
+            "hour:Q",
+            title="Hour",
+            scale=xscale,
+            axis=alt.Axis(tickMinStep=1, labelExpr="datum.value + ':00'"),
+        )
     )
 
-    p_line = base.mark_line(color=color, strokeWidth=2.6, point=alt.OverlayMarkDef(color=color, size=55)).encode(
+    p_line = base.mark_line(
+        color=color, strokeWidth=2.6, point=alt.OverlayMarkDef(color=color, size=55)
+    ).encode(
         y=alt.Y(f"{p_col}:Q", title=label, axis=alt.Axis(titleColor=color)),
         tooltip=[
             alt.Tooltip("hour_label:N", title="Hour"),
@@ -464,9 +567,14 @@ def hourly_chart(df, pollutant, stat):
     )
 
     v_line = base.mark_line(
-        color="#2DD4BF", strokeWidth=2.4, strokeDash=[5, 4], point=alt.OverlayMarkDef(color="#2DD4BF", shape="square", size=50)
+        color="#2DD4BF",
+        strokeWidth=2.4,
+        strokeDash=[5, 4],
+        point=alt.OverlayMarkDef(color="#2DD4BF", shape="square", size=50),
     ).encode(
-        y=alt.Y(f"{v_col}:Q", title="Vehicles / Frame", axis=alt.Axis(titleColor="#2DD4BF")),
+        y=alt.Y(
+            f"{v_col}:Q", title="Vehicles / Frame", axis=alt.Axis(titleColor="#2DD4BF")
+        ),
         tooltip=[
             alt.Tooltip("hour_label:N", title="Hour"),
             alt.Tooltip(f"{v_col}:Q", title="Vehicles/Frame", format=".2f"),
@@ -476,11 +584,15 @@ def hourly_chart(df, pollutant, stat):
 
     layers = []
     if hi >= 18:
-        shade = alt.Chart(pd.DataFrame([{"s": 18, "e": hi}])).mark_rect(color="#71717A", opacity=0.18).encode(
-            x=alt.X("s:Q", scale=xscale), x2="e:Q"
+        shade = (
+            alt.Chart(pd.DataFrame([{"s": 18, "e": hi}]))
+            .mark_rect(color="#71717A", opacity=0.18)
+            .encode(x=alt.X("s:Q", scale=xscale), x2="e:Q")
         )
-        rule = alt.Chart(pd.DataFrame([{"x": 18}])).mark_rule(color="#A1A1AA", strokeDash=[4, 4], strokeWidth=1.5).encode(
-            x=alt.X("x:Q", scale=xscale)
+        rule = (
+            alt.Chart(pd.DataFrame([{"x": 18}]))
+            .mark_rule(color="#A1A1AA", strokeDash=[4, 4], strokeWidth=1.5)
+            .encode(x=alt.X("x:Q", scale=xscale))
         )
         layers += [shade, rule]
 
@@ -521,11 +633,20 @@ def rain_chart(df, stat):
         .encode(
             x=alt.X("Condition:N", title=None, axis=alt.Axis(labelAngle=0)),
             y=alt.Y("Value:Q", title=None),
-            color=alt.Color("Condition:N", scale=alt.Scale(domain=["Dry", "Rain"], range=["#6366F1", "#F59E0B"])),
+            color=alt.Color(
+                "Condition:N",
+                scale=alt.Scale(domain=["Dry", "Rain"], range=["#6366F1", "#F59E0B"]),
+            ),
             tooltip=["Metric", "Condition", alt.Tooltip("Value:Q", format=".2f")],
         )
         .properties(width=255, height=96)
-        .facet(facet=alt.Facet("Metric:N", header=alt.Header(labelColor="#D4D4D8", title=None)), columns=2, spacing={"row": 14, "column": 28})
+        .facet(
+            facet=alt.Facet(
+                "Metric:N", header=alt.Header(labelColor="#D4D4D8", title=None)
+            ),
+            columns=2,
+            spacing={"row": 14, "column": 28},
+        )
         .resolve_scale(y="independent")
         .configure_view(strokeWidth=0)
         .configure_axis(gridColor="#27272A", labelColor="#A1A1AA")
@@ -544,25 +665,42 @@ def scatter_chart(df, pollutant, stat):
     v_col = f"avg_vehicles_{stat}"
 
     d, _ = add_hour_label(df)
-    d["Period"] = d["hour"].apply(lambda h: "Daytime (6:00–17:00)" if h < 18 else "After 18:00 (Dark)")
+    d["Period"] = d["hour"].apply(
+        lambda h: "Daytime (6:00–17:00)" if h < 18 else "After 18:00 (Dark)"
+    )
     day = d[d["hour"] < 18]
 
-    pts = alt.Chart(d).mark_circle(size=85, opacity=0.9).encode(
-        x=alt.X(f"{v_col}:Q", title="Vehicles / Frame", scale=alt.Scale(zero=False)),
-        y=alt.Y(f"{p_col}:Q", title=label, scale=alt.Scale(zero=False)),
-        color=alt.Color("Period:N", scale=alt.Scale(domain=["Daytime (6:00–17:00)", "After 18:00 (Dark)"], range=[color, "#71717A"])),
-        tooltip=[
-            alt.Tooltip("hour_label:N", title="Hour"),
-            "Period",
-            alt.Tooltip(f"{v_col}:Q", title="Vehicles/Frame", format=".2f"),
-            alt.Tooltip(f"{p_col}:Q", title=label, format=".2f"),
-        ],
+    pts = (
+        alt.Chart(d)
+        .mark_circle(size=85, opacity=0.9)
+        .encode(
+            x=alt.X(
+                f"{v_col}:Q", title="Vehicles / Frame", scale=alt.Scale(zero=False)
+            ),
+            y=alt.Y(f"{p_col}:Q", title=label, scale=alt.Scale(zero=False)),
+            color=alt.Color(
+                "Period:N",
+                scale=alt.Scale(
+                    domain=["Daytime (6:00–17:00)", "After 18:00 (Dark)"],
+                    range=[color, "#71717A"],
+                ),
+            ),
+            tooltip=[
+                alt.Tooltip("hour_label:N", title="Hour"),
+                "Period",
+                alt.Tooltip(f"{v_col}:Q", title="Vehicles/Frame", format=".2f"),
+                alt.Tooltip(f"{p_col}:Q", title=label, format=".2f"),
+            ],
+        )
     )
 
     layers = [pts]
     if len(day) >= 2:
-        trend = alt.Chart(day).transform_regression(v_col, p_col).mark_line(color=color, strokeWidth=2.2).encode(
-            x=f"{v_col}:Q", y=f"{p_col}:Q"
+        trend = (
+            alt.Chart(day)
+            .transform_regression(v_col, p_col)
+            .mark_line(color=color, strokeWidth=2.2)
+            .encode(x=f"{v_col}:Q", y=f"{p_col}:Q")
         )
         layers.append(trend)
 
@@ -588,14 +726,26 @@ def weather_chart(df, stat):
         return
 
     d, hour_order = add_hour_label(df)
-    base = alt.Chart(d).encode(x=alt.X("hour_label:O", sort=hour_order, title="Hour", axis=alt.Axis(labelAngle=-45)))
-    bars = base.mark_bar(color="#38BDF8", opacity=0.45, cornerRadiusTopLeft=3, cornerRadiusTopRight=3).encode(
+    base = alt.Chart(d).encode(
+        x=alt.X(
+            "hour_label:O", sort=hour_order, title="Hour", axis=alt.Axis(labelAngle=-45)
+        )
+    )
+    bars = base.mark_bar(
+        color="#38BDF8", opacity=0.45, cornerRadiusTopLeft=3, cornerRadiusTopRight=3
+    ).encode(
         y=alt.Y(f"{r_col}:Q", title="Rain (mm)", axis=alt.Axis(titleColor="#38BDF8")),
-        tooltip=[alt.Tooltip("hour_label:O", title="Hour"), alt.Tooltip(f"{r_col}:Q", title="Rain (mm)", format=".2f")],
+        tooltip=[
+            alt.Tooltip("hour_label:O", title="Hour"),
+            alt.Tooltip(f"{r_col}:Q", title="Rain (mm)", format=".2f"),
+        ],
     )
     line = base.mark_line(color="#F59E0B", strokeWidth=2.5, point=True).encode(
         y=alt.Y(f"{w_col}:Q", title="Wind (km/h)", axis=alt.Axis(titleColor="#F59E0B")),
-        tooltip=[alt.Tooltip("hour_label:O", title="Hour"), alt.Tooltip(f"{w_col}:Q", title="Wind (km/h)", format=".2f")],
+        tooltip=[
+            alt.Tooltip("hour_label:O", title="Hour"),
+            alt.Tooltip(f"{w_col}:Q", title="Wind (km/h)", format=".2f"),
+        ],
     )
 
     chart = (
@@ -616,18 +766,31 @@ def heatmap_chart(df, target, top_n=12):
     col, label, _ = resolve_target(df, target)
     top_ids = df.groupby("camera_id")[col].mean().nlargest(top_n).index
     sub = df[df["camera_id"].isin(top_ids)].copy()
-    sub["cam_label"] = sub["location_detail"] + " (#" + sub["camera_id"].astype(str) + ")"
+    sub["cam_label"] = (
+        sub["location_detail"] + " (#" + sub["camera_id"].astype(str) + ")"
+    )
     grid = sub.groupby(["cam_label", "hour"], as_index=False)[col].mean()
     grid, hour_order = add_hour_label(grid)
-    order = sub.groupby("cam_label")[col].mean().sort_values(ascending=False).index.tolist()
+    order = (
+        sub.groupby("cam_label")[col].mean().sort_values(ascending=False).index.tolist()
+    )
 
     chart = (
         alt.Chart(grid)
         .mark_rect(cornerRadius=2)
         .encode(
-            x=alt.X("hour_label:O", sort=hour_order, title="Hour", axis=alt.Axis(labelAngle=0)),
-            y=alt.Y("cam_label:N", sort=order, title=None, axis=alt.Axis(labelLimit=180)),
-            color=alt.Color(f"{col}:Q", title=label, scale=alt.Scale(scheme="yelloworangered")),
+            x=alt.X(
+                "hour_label:O",
+                sort=hour_order,
+                title="Hour",
+                axis=alt.Axis(labelAngle=0),
+            ),
+            y=alt.Y(
+                "cam_label:N", sort=order, title=None, axis=alt.Axis(labelLimit=180)
+            ),
+            color=alt.Color(
+                f"{col}:Q", title=label, scale=alt.Scale(scheme="yelloworangered")
+            ),
             tooltip=[
                 alt.Tooltip("cam_label:N", title="Camera"),
                 alt.Tooltip("hour_label:O", title="Hour"),
@@ -665,7 +828,12 @@ def compare_chart(df, id_a, id_b, name_a, name_b, target):
         alt.Chart(h)
         .mark_line(strokeWidth=2.5, point=True)
         .encode(
-            x=alt.X("hour:Q", title="Hour", scale=xscale, axis=alt.Axis(tickMinStep=1, labelExpr="datum.value + ':00'")),
+            x=alt.X(
+                "hour:Q",
+                title="Hour",
+                scale=xscale,
+                axis=alt.Axis(tickMinStep=1, labelExpr="datum.value + ':00'"),
+            ),
             y=alt.Y(f"{col}:Q", title=label),
             color=alt.Color("Camera:N", scale=alt.Scale(range=["#F59E0B", "#2DD4BF"])),
             tooltip=[
@@ -678,11 +846,15 @@ def compare_chart(df, id_a, id_b, name_a, name_b, target):
 
     layers = []
     if hi >= 18:
-        shade = alt.Chart(pd.DataFrame([{"s": 18, "e": hi}])).mark_rect(color="#71717A", opacity=0.18).encode(
-            x=alt.X("s:Q", scale=xscale), x2="e:Q"
+        shade = (
+            alt.Chart(pd.DataFrame([{"s": 18, "e": hi}]))
+            .mark_rect(color="#71717A", opacity=0.18)
+            .encode(x=alt.X("s:Q", scale=xscale), x2="e:Q")
         )
-        rule = alt.Chart(pd.DataFrame([{"x": 18}])).mark_rule(color="#A1A1AA", strokeDash=[4, 4], strokeWidth=1.5).encode(
-            x=alt.X("x:Q", scale=xscale)
+        rule = (
+            alt.Chart(pd.DataFrame([{"x": 18}]))
+            .mark_rule(color="#A1A1AA", strokeDash=[4, 4], strokeWidth=1.5)
+            .encode(x=alt.X("x:Q", scale=xscale))
         )
         layers += [shade, rule]
 
@@ -716,9 +888,13 @@ def day_hour_chart(df, target, stat):
         alt.Chart(grid)
         .mark_rect(cornerRadius=2)
         .encode(
-            x=alt.X("day_name:N", sort=present_days, title=None, axis=alt.Axis(labelAngle=0)),
+            x=alt.X(
+                "day_name:N", sort=present_days, title=None, axis=alt.Axis(labelAngle=0)
+            ),
             y=alt.Y("hour_label:O", sort=hour_order, title="Hour of Day"),
-            color=alt.Color(f"{col}:Q", title=label, scale=alt.Scale(scheme="yelloworangered")),
+            color=alt.Color(
+                f"{col}:Q", title=label, scale=alt.Scale(scheme="yelloworangered")
+            ),
             tooltip=[
                 alt.Tooltip("day_name:N", title="Day"),
                 alt.Tooltip("hour_label:O", title="Hour"),
@@ -745,7 +921,9 @@ def rush_chart(df, stat):
         ("Vehicles / Frame", "avg_vehicles"),
     ]
 
-    grouped = df.groupby("is_rush_hour", as_index=False)[["no2", "co", "pm2_5", "avg_vehicles"]].agg(stat)
+    grouped = df.groupby("is_rush_hour", as_index=False)[
+        ["no2", "co", "pm2_5", "avg_vehicles"]
+    ].agg(stat)
     rows = []
     for _, r in grouped.iterrows():
         period = "Rush Hour" if bool(r["is_rush_hour"]) else "Off-Peak"
@@ -758,17 +936,29 @@ def rush_chart(df, stat):
         .encode(
             x=alt.X("Period:N", title=None, axis=alt.Axis(labelAngle=0)),
             y=alt.Y("Value:Q", title=None),
-            color=alt.Color("Period:N", scale=alt.Scale(domain=["Off-Peak", "Rush Hour"], range=["#6366F1", "#F59E0B"])),
+            color=alt.Color(
+                "Period:N",
+                scale=alt.Scale(
+                    domain=["Off-Peak", "Rush Hour"], range=["#6366F1", "#F59E0B"]
+                ),
+            ),
             tooltip=["Metric", "Period", alt.Tooltip("Value:Q", format=".2f")],
         )
         .properties(width=225, height=130)
-        .facet(facet=alt.Facet("Metric:N", header=alt.Header(labelColor="#D4D4D8", title=None)), columns=2, spacing={"row": 20, "column": 28})
+        .facet(
+            facet=alt.Facet(
+                "Metric:N", header=alt.Header(labelColor="#D4D4D8", title=None)
+            ),
+            columns=2,
+            spacing={"row": 20, "column": 28},
+        )
         .resolve_scale(y="independent")
         .configure_view(strokeWidth=0)
         .configure_axis(gridColor="#27272A", labelColor="#A1A1AA")
         .configure_legend(orient="bottom", labelColor="#D4D4D8", title=None)
     )
     st.altair_chart(chart, width="stretch")
+
 
 import numpy as np
 import pandas as pd
@@ -806,10 +996,7 @@ def camera_clusters_chart(df: pd.DataFrame, n_clusters: int = 3):
     piv_filled["cluster"] = labels
     piv_filled["mean_vol"] = piv_filled.drop(columns="cluster").mean(axis=1)
     order = (
-        piv_filled.groupby("cluster")["mean_vol"]
-        .mean()
-        .sort_values()
-        .index.tolist()
+        piv_filled.groupby("cluster")["mean_vol"].mean().sort_values().index.tolist()
     )
     name_map = {
         order[0]: "Low / Quiet Corridors",
@@ -825,8 +1012,15 @@ def camera_clusters_chart(df: pd.DataFrame, n_clusters: int = 3):
 
     norm_df = pd.DataFrame(X_scaled, index=piv_filled.index, columns=piv.columns)
     norm_df["Cluster"] = piv_filled["Cluster"]
-    curves = norm_df.groupby("Cluster").mean().reset_index().melt(
-        id_vars="Cluster", var_name="Hour", value_name="Normalized Traffic (Z-Score)"
+    curves = (
+        norm_df.groupby("Cluster")
+        .mean()
+        .reset_index()
+        .melt(
+            id_vars="Cluster",
+            var_name="Hour",
+            value_name="Normalized Traffic (Z-Score)",
+        )
     )
 
     c1, c2 = st.columns([2.2, 1])
@@ -870,12 +1064,14 @@ def camera_clusters_chart(df: pd.DataFrame, n_clusters: int = 3):
         st.dataframe(summary, hide_index=True, use_container_width=True)
 
         with st.expander("View cameras per cluster"):
-            cam_list = piv_filled.reset_index()[["Cluster", "location_detail", "mean_vol"]].sort_values(
-                ["Cluster", "mean_vol"], ascending=[True, False]
-            )
+            cam_list = piv_filled.reset_index()[
+                ["Cluster", "location_detail", "mean_vol"]
+            ].sort_values(["Cluster", "mean_vol"], ascending=[True, False])
             cam_list["mean_vol"] = cam_list["mean_vol"].round(1)
             cam_list.columns = ["Cluster", "Location", "Vehicles"]
-            st.dataframe(cam_list, hide_index=True, use_container_width=True, height=180)
+            st.dataframe(
+                cam_list, hide_index=True, use_container_width=True, height=180
+            )
 
 
 def traffic_lag_chart(df: pd.DataFrame, max_lag: int = 6):
@@ -884,7 +1080,9 @@ def traffic_lag_chart(df: pd.DataFrame, max_lag: int = 6):
         st.info("Insufficient data for lag analysis.")
         return
 
-    sort_cols = ["camera_id", "date", "hour"] if "date" in df.columns else ["camera_id", "hour"]
+    sort_cols = (
+        ["camera_id", "date", "hour"] if "date" in df.columns else ["camera_id", "hour"]
+    )
     work = df.sort_values(sort_cols).copy()
 
     if "is_night" in work.columns:
@@ -898,8 +1096,9 @@ def traffic_lag_chart(df: pd.DataFrame, max_lag: int = 6):
         if col not in work.columns:
             continue
         for lag in lags:
-
-            grp_cols = ["camera_id", "date"] if "date" in work.columns else ["camera_id"]
+            grp_cols = (
+                ["camera_id", "date"] if "date" in work.columns else ["camera_id"]
+            )
             future_pol = work.groupby(grp_cols)[col].shift(-lag)
             corr = work["avg_vehicles"].corr(future_pol)
             records.append(
@@ -944,3 +1143,271 @@ def traffic_lag_chart(df: pd.DataFrame, max_lag: int = 6):
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
     )
     st.plotly_chart(fig, use_container_width=True)
+
+
+FEATURE_LABELS = {
+    "latitude": "Latitude",
+    "longitude": "Longitude",
+    "hour": "Hour of Day",
+    "is_rush_hour": "Rush Hour Flag",
+    "avg_vehicles": "Avg Vehicles / Frame",
+    "mean_conf": "YOLO Confidence",
+    "wind_speed_kmh": "Wind Speed (km/h)",
+    "rain_mm": "Rain (mm)",
+}
+
+
+def feature_importance_chart(df, pollutant):
+    if df is None or df.empty:
+        st.info("Drop `feature_importance.csv` into `data/` to view feature rankings.")
+        return
+
+    sub = df[df["pollutant"] == pollutant].copy()
+    if sub.empty:
+        st.info(f"No feature importance data found for {pollutant}.")
+        return
+
+    _, _, accent = POLLUTANTS[pollutant]
+    sub["Feature"] = sub["feature"].map(FEATURE_LABELS).fillna(sub["feature"])
+    sub["lo"] = sub["perm_importance"] - sub["perm_std"]
+    sub["hi"] = sub["perm_importance"] + sub["perm_std"]
+    sub["Effect"] = sub["perm_importance"].apply(
+        lambda v: "Positive" if v > 0 else ("Zero" if v == 0 else "Negative")
+    )
+    order = sub.sort_values("perm_importance", ascending=False)["Feature"].tolist()
+
+    bars = (
+        alt.Chart(sub)
+        .mark_bar(cornerRadius=3)
+        .encode(
+            x=alt.X("perm_importance:Q", title="Permutation Importance (± 1 SD)"),
+            y=alt.Y("Feature:N", sort=order, title=None),
+            color=alt.Color(
+                "Effect:N",
+                scale=alt.Scale(
+                    domain=["Positive", "Zero", "Negative"],
+                    range=[accent, "#52525B", "#71717A"],
+                ),
+                legend=None,
+            ),
+            tooltip=[
+                alt.Tooltip("rank:O", title="Rank"),
+                alt.Tooltip("Feature:N", title="Feature"),
+                alt.Tooltip("perm_importance:Q", title="Importance", format="+.4f"),
+                alt.Tooltip("perm_std:Q", title="Std Dev", format=".4f"),
+            ],
+        )
+    )
+
+    err = (
+        alt.Chart(sub)
+        .mark_errorbar(color="#E4E4E7", thickness=1.5)
+        .encode(
+            x=alt.X("lo:Q", title="Permutation Importance (± 1 SD)"),
+            x2="hi:Q",
+            y=alt.Y("Feature:N", sort=order, title=None),
+        )
+    )
+
+    zero = (
+        alt.Chart(pd.DataFrame([{"x": 0}]))
+        .mark_rule(color="#52525B", strokeWidth=1)
+        .encode(x="x:Q")
+    )
+
+    chart = (
+        alt.layer(bars, err, zero)
+        .properties(height=280)
+        .configure_view(strokeWidth=0)
+        .configure_axis(gridColor="#27272A", labelColor="#A1A1AA")
+    )
+    st.altair_chart(chart, width="stretch")
+
+def baseline_comparison_chart(df):
+    if df is None or df.empty:
+        st.info("Drop `baseline_comparison.csv` into `data/` to view model vs. baseline results.")
+        return
+
+    rows = []
+    for _, r in df.iterrows():
+        pol = r["pollutant"]
+        label = f"{pol} (µg/m³)"
+        mean_y = float(r["mean_y"])
+        rows.append(
+            {
+                "Pollutant": label,
+                "Model": "Dummy Median",
+                "MAE": float(r["dummy_mae"]),
+                "Pct of Mean": float(r["dummy_mae_pct_of_mean"]),
+                "Improvement": "Baseline (0.0%)",
+                "Target Mean": mean_y,
+            }
+        )
+        rows.append(
+            {
+                "Pollutant": label,
+                "Model": "Tuned Model (CV)",
+                "MAE": float(r["model_cv_mae"]),
+                "Pct of Mean": float(r["model_mae_pct_of_mean"]),
+                "Improvement": f"-{float(r['improvement_pct']):.2f}% MAE",
+                "Target Mean": mean_y,
+            }
+        )
+
+    plot_df = pd.DataFrame(rows)
+    chart = (
+        alt.Chart(plot_df)
+        .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4, width=48)
+        .encode(
+            x=alt.X(
+                "Model:N",
+                sort=["Dummy Median", "Tuned Model (CV)"],
+                title=None,
+                axis=alt.Axis(labelAngle=0),
+            ),
+            y=alt.Y("MAE:Q", title="MAE (µg/m³)"),
+            color=alt.Color(
+                "Model:N",
+                sort=["Dummy Median", "Tuned Model (CV)"],
+                scale=alt.Scale(
+                    domain=["Dummy Median", "Tuned Model (CV)"],
+                    range=["#6366F1", "#2DD4BF"],
+                ),
+            ),
+            tooltip=[
+                alt.Tooltip("Pollutant:N", title="Pollutant"),
+                alt.Tooltip("Model:N", title="Estimator"),
+                alt.Tooltip("MAE:Q", title="MAE (µg/m³)", format=".3f"),
+                alt.Tooltip("Pct of Mean:Q", title="MAE / Mean (%)", format=".2f"),
+                alt.Tooltip("Improvement:N", title="vs. Dummy"),
+            ],
+        )
+        .properties(width=220, height=220)
+        .facet(
+            facet=alt.Facet(
+                "Pollutant:N",
+                sort=["NO2 (µg/m³)", "CO (µg/m³)", "PM2.5 (µg/m³)"],
+                header=alt.Header(labelColor="#D4D4D8", title=None),
+            ),
+            columns=3,
+            spacing={"column": 28},
+        )
+        .resolve_scale(y="independent")
+        .configure_view(strokeWidth=0)
+        .configure_axis(gridColor="#27272A", labelColor="#A1A1AA")
+        .configure_legend(orient="bottom", labelColor="#D4D4D8", title=None)
+    )
+    st.altair_chart(chart, width="stretch")
+
+
+def spatial_actual_vs_pred_chart(df, pollutant):
+    if df is None or df.empty:
+        st.info("Drop `spatial_oof.csv` into `data/` to view unseen-camera predictions.")
+        return
+
+    sub = df[df["pollutant"] == pollutant].copy()
+    if sub.empty:
+        st.info(f"No spatial out-of-fold rows found for {pollutant}.")
+        return
+
+    _, label, accent = POLLUTANTS[pollutant]
+    lo = float(min(sub["y_true"].min(), sub["y_pred"].min()))
+    hi = float(max(sub["y_true"].max(), sub["y_pred"].max()))
+
+    pts = (
+        alt.Chart(sub)
+        .mark_circle(size=42, opacity=0.45, color=accent)
+        .encode(
+            x=alt.X("y_true:Q", title=f"Actual {label}", scale=alt.Scale(domain=[lo, hi])),
+            y=alt.Y("y_pred:Q", title=f"Predicted {label} (Unseen Camera)", scale=alt.Scale(domain=[lo, hi])),
+            tooltip=[
+                alt.Tooltip("location_detail:N", title="Held-out Camera"),
+                alt.Tooltip("hour:O", title="Hour"),
+                alt.Tooltip("y_true:Q", title="Actual", format=".2f"),
+                alt.Tooltip("y_pred:Q", title="Predicted", format=".2f"),
+            ],
+        )
+    )
+
+    diag = (
+        alt.Chart(pd.DataFrame([{"v": lo}, {"v": hi}]))
+        .mark_line(color="#A1A1AA", strokeDash=[5, 4], strokeWidth=1.5)
+        .encode(x="v:Q", y="v:Q")
+    )
+
+    chart = (
+        alt.layer(diag, pts)
+        .properties(height=280)
+        .configure_view(strokeWidth=0)
+        .configure_axis(gridColor="#27272A", labelColor="#A1A1AA")
+    )
+    st.altair_chart(chart, width="stretch")
+
+
+def error_by_hour_chart(df, pollutant):
+    if df is None or df.empty:
+        st.info("Drop `error_by_hour.csv` into `data/` to view hourly error trends.")
+        return
+
+    sub = df[df["pollutant"] == pollutant].copy()
+    if sub.empty:
+        st.info(f"No hourly error data found for {pollutant}.")
+        return
+
+    _, label, accent = POLLUTANTS[pollutant]
+    sub, hour_order = add_hour_label(sub)
+
+    bars = (
+        alt.Chart(sub)
+        .mark_bar(cornerRadiusTopLeft=4, cornerRadiusTopRight=4, color=accent)
+        .encode(
+            x=alt.X("hour_label:O", sort=hour_order, title="Daytime Hour", axis=alt.Axis(labelAngle=0)),
+            y=alt.Y("mae:Q", title=f"MAE ({label.split(' ')[-1]})"),
+            tooltip=[
+                alt.Tooltip("hour_label:O", title="Hour"),
+                alt.Tooltip("mae:Q", title="MAE", format=".3f"),
+                alt.Tooltip("rmse:Q", title="RMSE", format=".3f"),
+                alt.Tooltip("mean_bias:Q", title="Mean Bias", format="+.3f"),
+            ],
+        )
+    )
+
+    chart = (
+        bars.properties(height=270)
+        .configure_view(strokeWidth=0)
+        .configure_axis(gridColor="#27272A", labelColor="#A1A1AA")
+    )
+    st.altair_chart(chart, width="stretch")
+
+
+def error_by_camera_chart(df, pollutant, top_n=10):
+    if df is None or df.empty:
+        st.info("Drop `error_by_camera.csv` into `data/` to view per-camera errors.")
+        return
+
+    sub = df[df["pollutant"] == pollutant].nlargest(top_n, "mae").copy()
+    if sub.empty:
+        st.info(f"No camera error data found for {pollutant}.")
+        return
+
+    _, label, accent = POLLUTANTS[pollutant]
+    sub["cam_label"] = sub["location_detail"] + " (#" + sub["camera_id"].astype(str) + ")"
+
+    chart = (
+        alt.Chart(sub)
+        .mark_bar(cornerRadiusTopRight=4, cornerRadiusBottomRight=4, color=accent)
+        .encode(
+            x=alt.X("mae:Q", title=f"MAE ({label.split(' ')[-1]})"),
+            y=alt.Y("cam_label:N", sort="-x", title=None, axis=alt.Axis(labelLimit=200)),
+            tooltip=[
+                alt.Tooltip("location_detail:N", title="Camera"),
+                alt.Tooltip("mae:Q", title="MAE", format=".3f"),
+                alt.Tooltip("mean_actual:Q", title="Mean Actual", format=".2f"),
+                alt.Tooltip("mean_bias:Q", title="Mean Bias", format="+.3f"),
+            ],
+        )
+        .properties(height=270)
+        .configure_view(strokeWidth=0)
+        .configure_axis(gridColor="#27272A", labelColor="#A1A1AA")
+    )
+    st.altair_chart(chart, width="stretch")

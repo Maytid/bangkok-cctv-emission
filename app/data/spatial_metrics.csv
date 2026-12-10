@@ -1,0 +1,4 @@
+pollutant,target_col,spatial_r2,spatial_mae,spatial_rmse,spatial_dummy_mae,n_cameras,n_samples
+PM2.5,pm2_5,0.4024,1.528,2.4032,2.1709,100,7871
+NO2,no2,0.2758,2.668,4.6139,3.3198,100,7871
+CO,co,0.7851,108.1315,167.2068,242.2446,100,7871

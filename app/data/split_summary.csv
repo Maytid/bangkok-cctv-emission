@@ -1,0 +1,2 @@
+n_rows,n_cameras,n_dates,hour_min,hour_max,night_excluded,n_features,features,temporal_cv,spatial_cv,importance_split,target_transform
+7871,100,7,6,17,True,8,"avg_vehicles, rain_mm, mean_conf, wind_speed_kmh, latitude, longitude, hour, is_rush_hour",5-fold GroupKFold (grouped by date),5-fold GroupKFold (grouped by camera_id),"80/20 GroupShuffleSplit (grouped by date, seed=42)",log / exp (TransformedTargetRegressor)
