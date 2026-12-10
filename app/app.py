@@ -156,7 +156,7 @@ def slot_box(title, subtitle, height=260):
     )
 
 
-def report_note(text, label="Report Note · Placeholder"):
+def report_note(text, label="Report Note"):
     st.html(
         f"""
         <div class="report-note">
@@ -271,8 +271,8 @@ if page == "Overview":
     m4.metric("Avg Detection Confidence", f"{avg_conf:.1%}", border=True)
 
     report_note(
-        "Placeholder for overview summary: introduce the Bangkok BMA camera dataset, Air4Thai pollutant tracking, Open-Meteo weather inputs, and the headline trend for the selected metric.",
-        label="Executive Summary · Placeholder",
+        "This dashboard puts together one week of Bangkok data (Aug 25 to Aug 31, 2026) from 100 BMA traffic cameras, Air4Thai pollution readings, and Open-Meteo weather inputs. Across all 9,889 hourly rows from 06:00 to 20:00, citywide averages sit at 13.28 µg/m³ for NO2, 851.49 µg/m³ for CO, 6.54 µg/m³ for PM2.5, and 9.45 vehicles per frame, with average YOLO confidence at 52.1%. Honestly, one week is a short snapshot and the data has its quirks, but the daily pattern is still pretty obvious: air quality gets much worse in the late afternoon and evening, especially on calm-wind days like Monday Aug 31.",
+        label="Executive summary",
     )
 
     st.divider()
@@ -286,21 +286,24 @@ if page == "Overview":
             top_n = st.slider("Cameras to show", 5, 25, 12, key="overview_hm_n")
             heatmap_chart(filtered_df, target_label, top_n)
     report_note(
-        "Placeholder: summarize day-of-week and time-of-day hotspots visible in the heatmap."
+        "Most of the dark hotspots sit in the 17:00 to 20:00 band rather than midday. Looking across the seven days, Tuesday Aug 25 had the worst NO2 (18.18 µg/m³) and PM2.5 (10.72 µg/m³), while Monday Aug 31 spiked hard on CO (1,479.85 µg/m³) and nearly matched Tuesday on NO2 (18.06 µg/m³) because wind speed dropped to 5.11 km/h. Thursday Aug 27 was the cleanest day overall. The camera-by-hour tab also shows that several cameras in the same area heat up at the exact same hours, since nearby roads share the same local air monitoring readings.",
+        label="Heatmap takeaway",
     )
 
     st.subheader(f"When is {target_label} the highest?")
     with st.container(border=True):
         peak_hour_chart(filtered_df, target_label, stat)
     report_note(
-        "Placeholder: explain peak morning/evening windows and weekday vs. weekend differences."
+        "Traffic and pollution do not peak at the exact same time. Detected car counts climb fast by 08:00 (10.23 vehicles per frame), stay busy all afternoon, and peak at 17:00 (10.95). All three pollutants have a small morning bump around 07:00 to 08:00, dip around noon when wind picks up, and then shoot up to their highest point at 19:00 (NO2 at 28.67 µg/m³, CO at 1,879.10 µg/m³, PM2.5 at 11.60 µg/m³). Weekdays average more traffic (9.92 vs 8.30 vehicles/frame), higher NO2 (14.16 vs 11.11), and higher PM2.5 (6.87 vs 5.71). CO actually ran slightly higher on the weekend (889.25 vs 836.23), mostly because wind slowed down on Sunday.",
+        label="Peak hours",
     )
 
     st.subheader(f"Which road is {target_label} the highest?")
     with st.container(border=True):
         top_roads_chart(filtered_df, target_label, stat, top_n=10)
     report_note(
-        "Placeholder: discuss why the top-ranked roads experience persistent congestion or emissions."
+        "The highest pollution numbers cluster around north-central Bangkok, especially along Ratchada-Lat Phrao, Kamphaeng Phet, and Ratchayothin (cameras #127, #1070, #225, #137, and #135 all average around 18.5 to 18.7 µg/m³ for NO2 and 10.65 µg/m³ for PM2.5). For CO, Mahadthai (#939) and Ha Yaek Lat Phrao (#141) top the chart above 1,180 µg/m³, while outer western roads on Phutthamonthon Sai 2 (#1188 and #529) sit way down around 350 to 367 µg/m³. One thing that caught us off guard is that the roads with the most cars on camera, like Victory Monument (#11 at 18.49 vehicles/frame) and Phaya Thai (#277 at 18.28), are not always the ones with the worst recorded pollution.",
+        label="Top roads",
     )
 
     st.subheader(f"Best time to travel (lowest {target_label})")
@@ -335,7 +338,8 @@ if page == "Overview":
             )
             b3.metric("Lowest vs. Peak", f"-{drop_pct:.1f}%", border=True)
     report_note(
-        "Placeholder: summarize practical commuter takeaway for avoiding peak pollution or traffic."
+        "If you want cleaner air, midday is easily the safest window. Citywide NO2 hits its lowest point at 12:00 (7.50 µg/m³, down 73.8% from the 19:00 peak), CO also bottoms out at 12:00 (454.48 µg/m³, down 75.8%), and PM2.5 is lowest at 06:00 (4.17 µg/m³, down 64.1%) with another dip at noon (4.83 µg/m³). If you only care about dodging traffic, going out at 06:00 (7.17 vehicles/frame) beats the rest of the daytime window. The evening drop in cars on this chart after 18:00 looks nice at first glance, but it is mostly a camera detection issue, not empty roads.",
+        label="Commuter takeaway",
     )
 
     with st.expander("Inspect Filtered Dataset"):
@@ -457,7 +461,8 @@ elif page == "Map":
                     st.dataframe(top, hide_index=True, width="stretch", height=505)
 
     report_note(
-        "Placeholder: summarize spatial hotspots across Bangkok, key high-emission corridors, and notable camera-level correlations."
+        "On the map, the reddest spots for NO2 and PM2.5 pack into the Chatuchak, Lat Phrao, and Ratchayothin corridor, while CO spreads across Lat Phrao, Huai Khwang, and Mahadthai before dropping off sharply toward Thon Buri and Phutthamonthon Sai 2. You will also notice whole groups of nearby cameras showing almost the exact same pollutant numbers even when their vehicle counts look completely different. That happens because air quality readings cover a much wider area than a single street camera, so two intersections a few hundred meters apart can have very different traffic while logging nearly identical air quality.",
+        label="Spatial hotspots",
     )
 
 
@@ -518,7 +523,8 @@ elif page == "Data Insights":
                 )
             compare_chart(df, cam_map[cam_a], cam_map[cam_b], cam_a, cam_b, cmp_target)
     report_note(
-        "Placeholder: explain distinct daily road rhythms (e.g., busy vs. non-busy corridors, rush-hour surges)."
+        "Yes, roads in Bangkok repeat a pretty predictable daily loop, though not every corridor behaves the same way. Busy arterials like Victory Monument (#11, 18.49 vehicles/frame) and Huai Khwang (#112, 16.79) stay packed most of the day, while quieter spots like Henri Dunant (#619, 2.97) and Thewet (#370, 3.16) stay light. Comparing rush hour against off-peak hours is kind of funny: average vehicle count barely changes (9.47 vs 9.44) because midday traffic stays high and evening rush runs into dark hours where cameras miss cars. Pollution still jumps hard during rush hours though, with NO2 up 42.7% (15.80 vs 11.08), CO up 60.7% (1,065.84 vs 663.32), and PM2.5 up 28.3% (7.41 vs 5.77).",
+        label="Daily rhythms",
     )
 
     st.subheader("How long does it take for traffic to show up as pollution?")
@@ -526,7 +532,8 @@ elif page == "Data Insights":
         max_lag = st.slider("Max Lag Window (Hours)", 3, 12, 6, key="ins_max_lag")
         traffic_lag_chart(df, max_lag=max_lag)
     report_note(
-        "Placeholder: document the observed lag in hours between peak vehicle counts and peak NO2, CO, or PM2.5."
+        "Traffic does not turn into a pollution spike right away. In the hourly averages, vehicle counts hit their daytime peak at 17:00, while NO2, CO, and PM2.5 all peak two hours later at 19:00. Exhaust builds up over time and hangs around once evening wind slows down, which is why looking at the exact same hour (lag 0) shows almost no link between camera car counts and pollution during the day (r = 0.04 to 0.05). Even with a lag, single-camera traffic stays noisy because wind and citywide air quality matter much more than one intersection on its own.",
+        label="Lag effect",
     )
 
     st.subheader("Does rain have any effect?")
@@ -574,7 +581,8 @@ elif page == "Data Insights":
             st.caption("Hourly Rain & Wind (Mean)")
             weather_chart(hour_summary, ins_stat)
     report_note(
-        "Placeholder: discuss whether rainfall washes out particulates or worsens road congestion and emissions."
+        "Rain gave us mixed results, and it depends on whether you look at means or medians. On average, rainy hours actually show slightly more cars (9.70 vs 9.32, +4.1%) and higher mean pollution: NO2 is up 9.3% (14.07 vs 12.87), CO is up 9.7% (903.69 vs 823.81), and PM2.5 is up 3.4% (6.68 vs 6.46). Anyone who has been stuck in Bangkok rain knows traffic slows to a crawl, so cars sit idling longer. At the same time, median NO2 (9.9 vs 10.3) and median PM2.5 (4.9 vs 5.2) are slightly lower during rain, and raw rain millimeters correlate slightly negatively with pollution (r = -0.10 to -0.11). Most rain also fell around 13:00 (2.01 mm mean) when wind was still fairly strong, so light washout and heavy rain-induced jams pretty much pull against each other.",
+        label="Rain impact",
     )
 
     st.subheader("What actually drives each pollutant the most?")
@@ -587,7 +595,8 @@ elif page == "Data Insights":
             st.caption("Daytime Traffic vs. NO2 (Mean)")
             scatter_chart(hour_summary, "NO2", ins_stat)
     report_note(
-        "Placeholder: compare the relative influence of traffic volume, wind speed, rain, and elevation across pollutants."
+        "Time of day and wind speed do most of the work here. First, the three pollutants move closely together (NO2 and PM2.5 have r = 0.84, and NO2 and CO have r = 0.64). Wind speed is the clearest weather driver, with r = -0.46 against CO, -0.21 against NO2, and -0.16 against PM2.5, since faster wind pushes exhaust out. Elevation basically does nothing (r between -0.04 and -0.09) because Bangkok is flat and our cameras only span 2 m to 12 m. Raw vehicle count looks negatively correlated with pollution across the full day (-0.17 for NO2, -0.20 for CO), which sounds backwards until you filter to daytime only and see it flip slightly positive (+0.04 to +0.05).",
+        label="Main drivers",
     )
 
     st.subheader("Why do night time drop car count but pollution still rise?")
@@ -617,7 +626,8 @@ elif page == "Data Insights":
                 f"After 18:00 (shaded): YOLO average confidence drops from {day_c:.3f} (daytime) to {night_c:.3f} (night), undercounting vehicles even while evening emissions climb."
             )
     report_note(
-        "Placeholder: explain low-light camera glare/under-detection bias and evening atmospheric boundary-layer trapping."
+        "This was probably the biggest data trap we ran into. After 18:00, average detected cars drop from 10.13 per frame in the daytime down to 6.81 at night, while NO2 more than doubles (10.49 to 24.19 µg/m³), CO nearly triples (620.53 to 1,752.33), and PM2.5 jumps from 5.78 to 9.50. The roads are not suddenly empty at 7 PM in Bangkok. Average YOLO confidence drops from 0.527 during the day to 0.499 after 18:00 because dark footage and headlight glare make the detector miss cars. At the same time, cooler evening air and lighter wind trap exhaust closer to the ground. That is why we dropped nighttime hours completely before training our prediction models.",
+        label="Nighttime drop",
     )
 
 
@@ -771,8 +781,8 @@ elif page == "Prediction":
                 "Drop `models.pkl` into `data/` (or the project root) to enable live scenario predictions."
             )
     report_note(
-        "Each pollutant (PM2.5, NO2, CO) is modeled separately using a log-transformed HistGradientBoostingRegressor (early stopping enabled, random_state=42) trained exclusively on daytime hours (is_night == False, 06:00–17:00) where YOLO camera detections remain reliable. Hyperparameters were tuned over 150 Optuna TPE trials using 5-fold GroupKFold grouped by date, then refit on the full daytime dataset.",
-        label="Model Overview · Complete",
+        "We trained three separate HistGradientBoostingRegressor models (one each for PM2.5, NO2, and CO) with a log/exp target transform so extreme spikes do not throw off the fit. We only used the 7,871 daytime rows (06:00 to 17:00 across 100 cameras and 7 days) since nighttime YOLO counts are unreliable. Each model was tuned over 150 Optuna trials using 5-fold GroupKFold split by date so the model is always tested on days it has not seen yet.",
+        label="Model setup",
     )
 
     # 2. Spatial Generalization
@@ -831,8 +841,8 @@ elif page == "Prediction":
                 "Run `evaluate_prediction_page.py` to generate `spatial_metrics.csv` and `spatial_oof.csv` in `data/`."
             )
     report_note(
-        "Evaluating with 5-fold GroupKFold grouped by camera_id tests true spatial extrapolation to roads excluded from training. Because latitude and longitude serve as primary spatial proxies for Bangkok's monitoring network, holding out entire camera clusters increases prediction error relative to unseen-day splits—highlighting the limit of interpolating local street canyons without station-specific calibration.",
-        label="Spatial Generalization · Finding",
+        "Here we ran 5-fold GroupKFold split by camera_id to see if the model can predict pollution on roads left out of training. It actually held up pretty well for CO (R² = 0.785, MAE 108.13 vs 242.24 dummy), decent for PM2.5 (R² = 0.402, MAE 1.53 vs 2.17), and weaker for NO2 (R² = 0.276, MAE 2.67 vs 3.32). Interestingly, these unseen-camera errors are lower than our unseen-day errors. That happens because when we hold out cameras, the model still sees all seven days and nearby cameras that share the same regional air quality readings. Predicting a brand-new day with different weather is actually harder than guessing an unseen street on a day we already know.",
+        label="Spatial test",
     )
 
     # 3. Baseline Comparison
@@ -889,8 +899,8 @@ elif page == "Prediction":
                 "Drop `baseline_comparison.csv` into `data/` to display model vs. dummy baseline comparisons."
             )
     report_note(
-        "All three tuned HistGradientBoosting models beat a DummyRegressor(strategy='median') baseline under identical 5-fold date-grouped cross-validation: CO reduces MAE by 16.0% (227.14 → 190.79 µg/m³), NO2 by 12.9% (3.62 → 3.16 µg/m³), and PM2.5 by 6.3% (2.45 → 2.29 µg/m³). Relative MAE remains 30%–40% of each target's mean—highest for PM2.5 (39.7%), which is heavily driven by regional background haze beyond local road features.",
-        label="Baseline Comparison · Finding",
+        "Under 5-fold date-grouped cross-validation, all three models beat a plain median guess, though not by a huge margin. CO improves the most with 16.0% lower MAE (227.14 down to 190.79 µg/m³), NO2 drops error by 12.9% (3.62 to 3.16), and PM2.5 only improves by 6.3% (2.45 to 2.29). Error is still around 30% to 40% of each target's mean, with PM2.5 being the hardest at 39.7%. With only seven days of data and regional haze that street cameras cannot see, there is a ceiling on how accurate this setup can get.",
+        label="Baseline check",
     )
 
     # 4. Feature Importance
@@ -943,8 +953,8 @@ elif page == "Prediction":
                 "Drop `feature_importance.csv` into `data/` to display permutation importance."
             )
     report_note(
-        "Evaluated via 20-repeat permutation importance on an 80/20 date-grouped holdout split, temporal and spatial signals dominate: rush-hour status and hour lead for NO2 (+0.0820 and +0.0461), latitude and hour lead for PM2.5 (+0.0883 and +0.0537), while wind speed (+19.87), longitude (+18.76), and hour (+18.14) drive CO predictions. Raw YOLO vehicle counts (avg_vehicles) and detection confidence (mean_conf) register 0.0000 permutation importance across all targets.",
-        label="Feature Importance · Finding",
+        "Running 20-repeat permutation importance on an 80/20 date-grouped split showed that time, coordinates, and weather do all the heavy lifting. NO2 relies most on is_rush_hour (+0.0820) and hour (+0.0461), PM2.5 leans on latitude (+0.0883) and hour (+0.0537), and CO is driven by wind_speed_kmh (+19.87), longitude (+18.76), and hour (+18.14). The result that surprised us most is that avg_vehicles and mean_conf both scored 0.0000 across all three pollutants. Once the model knows what time it is and where the camera sits, raw car counts from a single camera frame add basically nothing to predicting area-wide air quality.",
+        label="Feature importance",
     )
 
     # 5. Error Analysis
@@ -1005,6 +1015,6 @@ elif page == "Prediction":
                 "Run `evaluate_prediction_page.py` to generate `error_by_hour.csv` and `error_by_camera.csv` in `data/`."
             )
     report_note(
-        "Out-of-fold error analysis across daytime hours (06:00–17:00) pinpoints when morning/afternoon emission surges and localized canyon hotspots cause the largest residuals. Nighttime hours (18:00+) were excluded prior to training because low-light YOLO confidence drops sharply.",
-        label="Error Analysis · Finding",
+        "Looking at out-of-fold daytime errors, the model is most accurate during quieter hours like 12:00 for NO2 (MAE 1.81 µg/m³), 09:00 for CO (102.48), and 06:00 for PM2.5 (1.59). Things break down at 17:00 across every single pollutant (NO2 MAE 5.45, CO MAE 488.98, PM2.5 MAE 2.64), where the model consistently underpredicts how fast evening pollution ramps up (for CO at 17:00, mean bias is -338 µg/m³). By location, the hardest cameras cluster around Lat Phrao, Ratchada, Ratchayothin, and Phang Mueang. You will notice several nearby cameras share identical error scores because they pull from the exact same underlying air quality readings.",
+        label="Error analysis",
     )
