@@ -1,11 +1,20 @@
-import streamlit as st
+import datetime
 from pathlib import Path
+import pandas as pd
+import streamlit as st
+
 from utils.data_loader import get_data
 from utils.charts import (
     MAP_COLS,
+    resolve_target,
     show_map,
     cam_chart,
     cam_corr_chart,
+    peak_hour_chart,
+    top_roads_chart,
+    best_time_chart,
+    corr_matrix_chart,
+    confidence_hour_chart,
     hourly_chart,
     rain_chart,
     scatter_chart,
@@ -14,6 +23,8 @@ from utils.charts import (
     compare_chart,
     day_hour_chart,
     rush_chart,
+    camera_clusters_chart,
+    traffic_lag_chart
 )
 
 st.set_page_config(page_title="Bangkok Traffic & Emissions", layout="wide")
@@ -23,232 +34,439 @@ st.html(f"<style>{css}</style>")
 
 df_hour, df_rain, df_all = get_data()
 
-st.title("Bangkok Traffic & Emissions")
-
-with st.container(border=True):
-    f1, f2, f3 = st.columns([1.4, 1.1, 1.5])
-    with f1:
-        pollutant = st.segmented_control("Pollutant", ["NO2", "CO", "PM2.5"], default="NO2") or "NO2"
-    with f2:
-        stat_pick = st.selectbox("Stat", ["Mean", "Median"])
-    with f3:
-        hrs = st.slider("Time of Day", 6, 20, (6, 20))
-
-if df_hour is None or df_rain is None:
-    st.warning("Drop `hourly_report.csv` and `rain_report.csv` into the `data/` folder to load the dashboard.")
+if df_all is None:
+    st.warning("Drop `master.csv` into the `data/` folder to load the dashboard.")
     st.stop()
 
-stat = stat_pick.lower()
-hour_sub = df_hour[(df_hour["hour"] >= hrs[0]) & (df_hour["hour"] <= hrs[1])]
+df = df_all.copy()
+if "date" in df.columns:
+    df["date"] = pd.to_datetime(df["date"])
 
-dry = df_rain[df_rain["raining"] == False].iloc[0]
-wet = df_rain[df_rain["raining"] == True].iloc[0]
+cams = df[["camera_id", "location_detail"]].drop_duplicates().sort_values("location_detail")
+cam_map = {f"{r.location_detail} (Cam #{r.camera_id})": int(r.camera_id) for r in cams.itertuples(index=False)}
+id_map = {v: k for k, v in cam_map.items()}
 
-def diff_pct(a, b):
-    return f"{((a - b) / b * 100):+.1f}% when raining"
+TARGET_TO_MAP_METRIC = {
+    "NO2": "NO2 (µg/m³)",
+    "CO": "CO (µg/m³)",
+    "PM2.5": "PM2.5 (µg/m³)",
+    "Vehicles": "Vehicles / Frame",
+}
 
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Vehicles / Frame (Rain)", f"{wet[f'avg_vehicles_{stat}']:.2f}", delta=diff_pct(wet[f"avg_vehicles_{stat}"], dry[f"avg_vehicles_{stat}"]), border=True)
-c2.metric("NO2 in Rain (µg/m³)", f"{wet[f'no2_{stat}']:.2f}", delta=diff_pct(wet[f"no2_{stat}"], dry[f"no2_{stat}"]), delta_color="inverse", border=True)
-c3.metric("CO in Rain (µg/m³)", f"{wet[f'co_{stat}']:.1f}", delta=diff_pct(wet[f"co_{stat}"], dry[f"co_{stat}"]), delta_color="inverse", border=True)
-c4.metric("PM2.5 in Rain (µg/m³)", f"{wet[f'pm2_5_{stat}']:.2f}", delta=diff_pct(wet[f"pm2_5_{stat}"], dry[f"pm2_5_{stat}"]), delta_color="inverse", border=True)
 
-cam_map = {}
-id_map = {}
-all_sub = None
-if df_all is not None:
-    cams = df_all[["camera_id", "location_detail"]].drop_duplicates().sort_values("location_detail")
-    cam_map = {f"{r.location_detail} (Cam #{r.camera_id})": int(r.camera_id) for r in cams.itertuples(index=False)}
-    id_map = {v: k for k, v in cam_map.items()}
-    all_sub = df_all[(df_all["hour"] >= hrs[0]) & (df_all["hour"] <= hrs[1])]
+def diff_pct(a, b, suffix=""):
+    if pd.isna(a) or pd.isna(b) or b == 0:
+        return None
+    tail = f" {suffix}" if suffix else ""
+    return f"{((a - b) / b * 100):+.1f}%{tail}"
 
-tab_map, tab_charts, tab_data = st.tabs(["Map", "Charts", "Data"])
 
-with tab_map:
-    if df_all is None:
-        st.warning("Drop `master.csv` into the `data/` folder to load the camera map.")
+def build_hourly_summary(frame, stat):
+    cols = [c for c in ["no2", "co", "pm2_5", "avg_vehicles", "rain_mm", "wind_speed_kmh"] if c in frame.columns]
+    if frame.empty or not cols:
+        return pd.DataFrame()
+    grouped = frame.groupby("hour", as_index=False)[cols].agg(stat)
+    return grouped.rename(columns={c: f"{c}_{stat}" for c in cols})
+
+
+def build_rain_summary(frame, stat):
+    if frame.empty:
+        return pd.DataFrame()
+    d = frame.copy()
+    d["raining"] = d["is_raining"].astype(bool) if "is_raining" in d.columns else d["rain_mm"] > 0
+    cols = [c for c in ["no2", "co", "pm2_5", "avg_vehicles"] if c in d.columns]
+    grouped = d.groupby("raining", as_index=False)[cols].agg(stat)
+    return grouped.rename(columns={c: f"{c}_{stat}" for c in cols})
+
+
+def daily_pattern_stats(frame):
+    peak_window = "—"
+    h = frame.groupby("hour", as_index=False)["avg_vehicles"].mean().sort_values("hour")
+    if len(h) >= 3:
+        vals = dict(zip(h["hour"].astype(int), h["avg_vehicles"]))
+        best_s, best_v = None, -1.0
+        for hr in vals:
+            if (hr + 1) in vals and (hr + 2) in vals:
+                avg3 = (vals[hr] + vals[hr + 1] + vals[hr + 2]) / 3.0
+                if avg3 > best_v:
+                    best_v = avg3
+                    best_s = hr
+        if best_s is not None:
+            peak_window = f"{best_s:02d}:00–{best_s + 2:02d}:00"
+
+    lift_val = "—"
+    lift_sub = None
+    if "is_rush_hour" in frame.columns and frame["is_rush_hour"].nunique() >= 2:
+        r_no2 = frame[frame["is_rush_hour"].astype(bool)]["no2"].mean()
+        o_no2 = frame[~frame["is_rush_hour"].astype(bool)]["no2"].mean()
+        if pd.notna(r_no2) and pd.notna(o_no2) and o_no2 > 0:
+            lift_val = f"{((r_no2 - o_no2) / o_no2 * 100):+.1f}%"
+            lift_sub = "NO2 surge"
+
+    repeat_val = "—"
+    if "date" in frame.columns:
+        dh = frame.groupby(["date", "hour"], as_index=False)["avg_vehicles"].mean()
+        prev = dh.copy()
+        prev["date"] = prev["date"] + pd.Timedelta(days=1)
+        merged = dh.merge(prev, on=["date", "hour"], suffixes=("_cur", "_prev"))
+        if len(merged) >= 3:
+            r = merged["avg_vehicles_cur"].corr(merged["avg_vehicles_prev"])
+            if pd.notna(r):
+                repeat_val = f"r = {r:.2f}"
+
+    return peak_window, lift_val, lift_sub, repeat_val
+
+
+def slot_box(title, subtitle, height=260):
+    st.html(
+        f"""
+        <div class="slot-box" style="height:{height}px;">
+            <div class="slot-title">{title}</div>
+            <div class="slot-sub">{subtitle}</div>
+        </div>
+        """
+    )
+
+
+def report_note(text, label="Report Note · Placeholder"):
+    st.html(
+        f"""
+        <div class="report-note">
+            <div class="rn-label">{label}</div>
+            <div class="rn-text">{text}</div>
+        </div>
+        """
+    )
+
+
+st.sidebar.title("Traffic & Air Quality")
+
+if "active_page" not in st.session_state:
+    st.session_state.active_page = "Overview"
+
+for opt in ["Overview", "Map", "Data Insights", "Prediction"]:
+    btn_type = "primary" if st.session_state.active_page == opt else "secondary"
+    if st.sidebar.button(opt, key=f"nav_{opt}", use_container_width=True, type=btn_type):
+        st.session_state.active_page = opt
+        st.rerun()
+
+page = st.session_state.active_page
+
+if page in ["Overview", "Map"]:
+    st.sidebar.divider()
+    st.sidebar.subheader("Filters")
+
+    target_label = st.sidebar.selectbox("Target Variable", ["NO2", "CO", "PM2.5", "Vehicles"])
+    agg_method = st.sidebar.selectbox("Aggregation Statistic", ["Mean", "Median"])
+    stat = agg_method.lower()
+
+    hour_range = st.sidebar.slider("Time Window", min_value=6, max_value=20, value=(6, 20), format="%d:00")
+
+    date_range = None
+    if "date" in df.columns:
+        data_year = int(df["date"].dt.year.mode()[0])
+        default_start = datetime.date(data_year, 8, 25)
+        default_end = datetime.date(data_year, 8, 31)
+        min_d = df["date"].min().date()
+        max_d = df["date"].max().date()
+        start_val = max(min_d, min(default_start, max_d))
+        end_val = max(min_d, min(default_end, max_d))
+        date_range = st.sidebar.date_input("Date Range", value=(start_val, end_val), min_value=min_d, max_value=max_d)
+
+    day_type = st.sidebar.selectbox("Day Type", ["All", "Weekday", "Weekend"])
+    weather_type = st.sidebar.selectbox("Weather", ["All", "Rain", "Normal"])
+
+    filtered_df = df[(df["hour"] >= hour_range[0]) & (df["hour"] <= hour_range[1])].copy()
+
+    if "date" in filtered_df.columns and isinstance(date_range, tuple) and len(date_range) == 2:
+        filtered_df = filtered_df[
+            (filtered_df["date"].dt.date >= date_range[0]) & (filtered_df["date"].dt.date <= date_range[1])
+        ]
+
+    if "is_weekday" in filtered_df.columns:
+        if day_type == "Weekday":
+            filtered_df = filtered_df[filtered_df["is_weekday"].astype(bool)]
+        elif day_type == "Weekend":
+            filtered_df = filtered_df[~filtered_df["is_weekday"].astype(bool)]
+
+    if weather_type == "Rain":
+        filtered_df = filtered_df[filtered_df["is_raining"].astype(bool)] if "is_raining" in filtered_df.columns else filtered_df[filtered_df["rain_mm"] > 0]
+    elif weather_type == "Normal":
+        filtered_df = filtered_df[~filtered_df["is_raining"].astype(bool)] if "is_raining" in filtered_df.columns else filtered_df[filtered_df["rain_mm"] == 0]
+
+
+if page == "Overview":
+    target_col, target_unit_label, _ = resolve_target(df, target_label)
+
+    st.title("Overview")
+
+    if filtered_df.empty:
+        stat_val = 0.0
+        active_cams = 0
+        avg_conf = 0.0
     else:
-        no_cam = "None (show top list)"
+        stat_val = float(filtered_df[target_col].agg(stat))
+        active_cams = int(filtered_df["camera_id"].nunique())
+        avg_conf = float(filtered_df["mean_conf"].mean()) if "mean_conf" in filtered_df.columns else 0.0
 
-        if "layer_ver" not in st.session_state:
-            st.session_state["layer_ver"] = 0
-        if "cam_choice" not in st.session_state:
-            st.session_state["cam_choice"] = no_cam
-        if "prev_map_id" not in st.session_state:
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric(f"{agg_method} {target_label}", f"{stat_val:,.2f}", border=True)
+    m2.metric("Total Data Points", f"{len(filtered_df):,}", border=True)
+    m3.metric("Active Cameras", f"{active_cams:,}", border=True)
+    m4.metric("Avg Detection Confidence", f"{avg_conf:.1%}", border=True)
+
+    report_note(
+        "Placeholder for overview summary: introduce the Bangkok BMA camera dataset, Air4Thai pollutant tracking, Open-Meteo weather inputs, and the headline trend for the selected metric.",
+        label="Executive Summary · Placeholder",
+    )
+
+    st.divider()
+
+    st.subheader(f"{target_label} Temporal Heatmap")
+    with st.container(border=True):
+        ht1, ht2 = st.tabs(["Day × Hour", "Top Cameras × Hour"])
+        with ht1:
+            day_hour_chart(filtered_df, target_label, stat)
+        with ht2:
+            top_n = st.slider("Cameras to show", 5, 25, 12, key="overview_hm_n")
+            heatmap_chart(filtered_df, target_label, top_n)
+    report_note("Placeholder: summarize day-of-week and time-of-day hotspots visible in the heatmap.")
+
+    st.subheader(f"When is {target_label} the highest?")
+    with st.container(border=True):
+        peak_hour_chart(filtered_df, target_label, stat)
+    report_note("Placeholder: explain peak morning/evening windows and weekday vs. weekend differences.")
+
+    st.subheader(f"Which road is {target_label} the highest?")
+    with st.container(border=True):
+        top_roads_chart(filtered_df, target_label, stat, top_n=10)
+    report_note("Placeholder: discuss why the top-ranked roads experience persistent congestion or emissions.")
+
+    st.subheader(f"Best time to travel (lowest {target_label})")
+    with st.container(border=True):
+        bt_cam = st.selectbox("Select road", ["All Bangkok Cameras (Citywide)"] + list(cam_map.keys()), key="bt_cam")
+        bt_df = filtered_df if bt_cam == "All Bangkok Cameras (Citywide)" else filtered_df[filtered_df["camera_id"] == cam_map[bt_cam]]
+        res = best_time_chart(bt_df, target_label, stat)
+        if res is not None:
+            best_hr, best_val, worst_hr, worst_val, drop_pct = res
+            b1, b2, b3 = st.columns(3)
+            b1.metric("Best Hour", f"{best_hr:02d}:00", delta=f"{best_val:.2f}", delta_color="off", border=True)
+            b2.metric("Worst Hour", f"{worst_hr:02d}:00", delta=f"{worst_val:.2f}", delta_color="off", border=True)
+            b3.metric("Lowest vs. Peak", f"-{drop_pct:.1f}%", border=True)
+    report_note("Placeholder: summarize practical commuter takeaway for avoiding peak pollution or traffic.")
+
+    with st.expander("Inspect Filtered Dataset"):
+        st.dataframe(filtered_df, hide_index=True, width="stretch", height=280)
+
+
+elif page == "Map":
+    st.title("Map")
+
+    metric = TARGET_TO_MAP_METRIC[target_label]
+    col_name = MAP_COLS[metric]
+
+    no_cam = "None (show top list)"
+    if "layer_ver" not in st.session_state:
+        st.session_state["layer_ver"] = 0
+    if "cam_choice" not in st.session_state:
+        st.session_state["cam_choice"] = no_cam
+    if "prev_map_id" not in st.session_state:
+        st.session_state["prev_map_id"] = None
+
+    layer_id = f"cameras_{st.session_state['layer_ver']}"
+    mstate = st.session_state.get("bangkok_map", {})
+    objs = mstate.get("selection", {}).get("objects", {}).get(layer_id, []) if isinstance(mstate, dict) else []
+    clicked_id = int(objs[0]["camera_id"]) if objs else None
+
+    if clicked_id != st.session_state["prev_map_id"]:
+        st.session_state["cam_choice"] = id_map.get(clicked_id, no_cam)
+        st.session_state["prev_map_id"] = clicked_id
+
+    def reset_map_click():
+        if st.session_state["prev_map_id"] is not None:
+            st.session_state["layer_ver"] += 1
             st.session_state["prev_map_id"] = None
 
-        layer_id = f"cameras_{st.session_state['layer_ver']}"
-        mstate = st.session_state.get("bangkok_map", {})
-        objs = mstate.get("selection", {}).get("objects", {}).get(layer_id, []) if isinstance(mstate, dict) else []
-        clicked_id = int(objs[0]["camera_id"]) if objs else None
+    cam_choice = st.selectbox("Pick a camera", [no_cam] + list(cam_map.keys()), key="cam_choice", on_change=reset_map_click)
 
-        if clicked_id != st.session_state["prev_map_id"]:
-            st.session_state["cam_choice"] = id_map.get(clicked_id, no_cam)
-            st.session_state["prev_map_id"] = clicked_id
+    agg_cols = [c for c in ["no2", "co", "pm2_5", "avg_vehicles", "mean_conf"] if c in filtered_df.columns]
+    agg = filtered_df.groupby(["camera_id", "location_detail", "latitude", "longitude", "elevation_m"], as_index=False)[agg_cols].agg(stat)
 
-        def reset_map_click():
-            if st.session_state["prev_map_id"] is not None:
-                st.session_state["layer_ver"] += 1
-                st.session_state["prev_map_id"] = None
+    picked = None
+    picked_id = None
+    if cam_choice != no_cam and not agg.empty:
+        cid = cam_map[cam_choice]
+        m = agg[agg["camera_id"] == cid]
+        if not m.empty:
+            picked = m.iloc[0].to_dict()
+            picked_id = cid
 
-        mc1, mc2, mc3, mc4 = st.columns([0.95, 0.9, 1.05, 1.3])
-        with mc1:
-            metric = st.selectbox("Show on map", list(MAP_COLS.keys()))
-        with mc2:
-            weather = st.segmented_control("Weather", ["All", "Dry", "Rain"], default="All") or "All"
-        with mc3:
-            day_type = st.segmented_control("Days", ["All", "Weekday", "Weekend"], default="All") or "All"
-        with mc4:
-            cam_choice = st.selectbox("Pick a camera", [no_cam] + list(cam_map.keys()), key="cam_choice", on_change=reset_map_click)
+    left, right = st.columns([2.1, 1.1])
+    with left:
+        with st.container(border=True, height=580):
+            st.caption(f"Bangkok cameras · {metric} — click a dot or pick one above ({weather_type}, {day_type}, {agg_method})")
+            show_map(agg, metric, picked_id, layer_id)
 
-        sub = all_sub
-        if weather == "Dry":
-            sub = sub[sub["is_raining"] == False] if "is_raining" in sub.columns else sub[sub["rain_mm"] == 0]
-        elif weather == "Rain":
-            sub = sub[sub["is_raining"] == True] if "is_raining" in sub.columns else sub[sub["rain_mm"] > 0]
+    with right:
+        with st.container(border=True, height=580):
+            if cam_choice != no_cam and picked is None:
+                st.info("No data for this camera with the current filters.")
+            elif picked is not None:
+                cid = picked["camera_id"]
+                rows = filtered_df[filtered_df["camera_id"] == cid]
 
-        if "is_weekday" in sub.columns:
-            if day_type == "Weekday":
-                sub = sub[sub["is_weekday"] == True]
-            elif day_type == "Weekend":
-                sub = sub[sub["is_weekday"] == False]
+                st.caption(f"Camera #{cid}")
+                st.subheader(picked["location_detail"])
+                meta_txt = f"Elevation: {picked['elevation_m']:.1f} m · {len(rows)} hours logged"
+                if "mean_conf" in picked:
+                    meta_txt += f" · YOLO conf: {picked['mean_conf']:.2f}"
+                st.caption(meta_txt)
 
-        agg_cols = ["no2", "co", "pm2_5", "avg_vehicles"]
-        if "mean_conf" in sub.columns:
-            agg_cols.append("mean_conf")
-
-        agg = sub.groupby(["camera_id", "location_detail", "latitude", "longitude", "elevation_m"], as_index=False)[
-            agg_cols
-        ].agg(stat)
-
-        picked = None
-        picked_id = None
-        if cam_choice != no_cam:
-            cid = cam_map[cam_choice]
-            m = agg[agg["camera_id"] == cid]
-            if not m.empty:
-                picked = m.iloc[0].to_dict()
-                picked_id = cid
-
-        col_name = MAP_COLS[metric]
-        left, right = st.columns([2.1, 1.1])
-        with left:
-            with st.container(border=True):
-                st.caption(f"Bangkok cameras — click a dot or pick one above ({weather}, {day_type}, {stat_pick})")
-                show_map(agg, metric, picked_id, layer_id)
-
-        with right:
-            with st.container(border=True, height=540):
-                if cam_choice != no_cam and picked is None:
-                    st.info("No data for this camera with the current filters.")
-                elif picked is not None:
-                    cid = picked["camera_id"]
-                    rows = sub[sub["camera_id"] == cid]
-
-                    st.caption(f"Camera #{cid}")
-                    st.subheader(picked["location_detail"])
-                    meta_txt = f"Elevation: {picked['elevation_m']:.1f} m · {len(rows)} hours logged"
-                    if "mean_conf" in picked:
-                        meta_txt += f" · YOLO conf: {picked['mean_conf']:.2f}"
-                    st.caption(meta_txt)
-
-                    s1, s2 = st.columns(2)
-                    if col_name == "avg_vehicles":
-                        s1.metric("NO2 (µg/m³)", f"{picked['no2']:.2f}", border=True)
-                    elif col_name == "co":
-                        s1.metric(metric, f"{picked[col_name]:.1f}", border=True)
-                    else:
-                        s1.metric(metric, f"{picked[col_name]:.2f}", border=True)
-                    s2.metric("Vehicles / Frame", f"{picked['avg_vehicles']:.2f}", border=True)
-
-                    ct1, ct2 = st.tabs(["Hourly", "Correlations"])
-                    with ct1:
-                        cam_chart(rows, metric)
-                    with ct2:
-                        cam_corr_chart(rows, metric)
+                s1, s2 = st.columns(2)
+                if col_name == "avg_vehicles":
+                    s1.metric("NO2 (µg/m³)", f"{picked['no2']:.2f}", border=True)
+                elif col_name == "co":
+                    s1.metric(metric, f"{picked[col_name]:.1f}", border=True)
                 else:
-                    st.caption(f"Highest {metric}")
-                    if agg.empty:
-                        st.info("No camera data for the current filters.")
-                    elif col_name == "avg_vehicles":
-                        top = agg[["location_detail", "avg_vehicles", "no2", "elevation_m"]].sort_values(by="avg_vehicles", ascending=False)
-                        top.columns = ["Location", "Vehicles", "NO2 (µg/m³)", "Elev (m)"]
-                        st.dataframe(top, hide_index=True, width="stretch", height=470)
-                    else:
-                        top = agg[["location_detail", col_name, "avg_vehicles", "elevation_m"]].sort_values(by=col_name, ascending=False)
-                        top.columns = ["Location", metric, "Vehicles", "Elev (m)"]
-                        st.dataframe(top, hide_index=True, width="stretch", height=470)
+                    s1.metric(metric, f"{picked[col_name]:.2f}", border=True)
+                s2.metric("Vehicles / Frame", f"{picked['avg_vehicles']:.2f}", border=True)
 
-with tab_charts:
-    r1_l, r1_r = st.columns([1.25, 1])
-    with r1_l:
-        with st.container(border=True):
-            st.caption(f"Hourly {pollutant} vs. Traffic ({stat_pick})")
-            hourly_chart(hour_sub, pollutant, stat)
-            note = "After 6 PM (shaded): cameras miss more cars in the dark even as evening pollution keeps rising."
-            if df_all is not None and "mean_conf" in df_all.columns and "is_night" in df_all.columns:
-                day_c = df_all[df_all["is_night"] == False]["mean_conf"].mean()
-                night_c = df_all[df_all["is_night"] == True]["mean_conf"].mean()
-                note += f" (YOLO avg confidence drops from {day_c:.3f} to {night_c:.3f}.)"
-            st.caption(note)
-    with r1_r:
-        with st.container(border=True):
-            st.caption(f"Dry vs. Rain ({stat_pick})")
-            rain_chart(df_rain, stat)
+                ct1, ct2 = st.tabs(["Hourly", "Correlations"])
+                with ct1:
+                    cam_chart(rows, metric)
+                with ct2:
+                    cam_corr_chart(rows, metric)
+            else:
+                st.caption(f"Highest {metric}")
+                if agg.empty:
+                    st.info("No camera data for the current filters.")
+                elif col_name == "avg_vehicles":
+                    top = agg[["location_detail", "avg_vehicles", "no2", "elevation_m"]].sort_values(by="avg_vehicles", ascending=False)
+                    top.columns = ["Location", "Vehicles", "NO2 (µg/m³)", "Elev (m)"]
+                    st.dataframe(top, hide_index=True, width="stretch", height=505)
+                else:
+                    top = agg[["location_detail", col_name, "avg_vehicles", "elevation_m"]].sort_values(by=col_name, ascending=False)
+                    top.columns = ["Location", metric, "Vehicles", "Elev (m)"]
+                    st.dataframe(top, hide_index=True, width="stretch", height=505)
 
-    r2_l, r2_r = st.columns(2)
-    with r2_l:
-        with st.container(border=True):
-            st.caption(f"Daytime Traffic vs. {pollutant} ({stat_pick})")
-            scatter_chart(hour_sub, pollutant, stat)
-    with r2_r:
-        with st.container(border=True):
-            st.caption(f"Hourly Rain & Wind ({stat_pick})")
-            weather_chart(hour_sub, stat)
+    report_note("Placeholder: summarize spatial hotspots across Bangkok, key high-emission corridors, and notable camera-level correlations.")
 
-    if df_all is not None:
-        r3_l, r3_r = st.columns([1.2, 1])
-        with r3_l:
-            with st.container(border=True):
-                h_top, h_ctrl = st.columns([1.5, 1])
-                with h_top:
-                    st.caption(f"Top cameras by hour · {pollutant}")
-                with h_ctrl:
-                    top_n = st.slider("Cameras", 5, 25, 12, label_visibility="collapsed")
-                heatmap_chart(all_sub, pollutant, top_n)
-        with r3_r:
-            with st.container(border=True):
-                st.caption(f"Compare two cameras · {pollutant}")
-                cam_names = list(cam_map.keys())
-                p1, p2 = st.columns(2)
-                with p1:
-                    cam_a = st.selectbox("Camera A", cam_names, index=0)
-                with p2:
-                    cam_b = st.selectbox("Camera B", cam_names, index=1 if len(cam_names) > 1 else 0)
-                compare_chart(all_sub, cam_map[cam_a], cam_map[cam_b], cam_a, cam_b, pollutant)
 
-        r4_l, r4_r = st.columns([1.2, 1])
-        with r4_l:
-            with st.container(border=True):
-                st.caption(f"Day × Hour · {pollutant} ({stat_pick})")
-                day_hour_chart(all_sub, pollutant, stat)
-        with r4_r:
-            with st.container(border=True):
-                st.caption(f"Rush hour vs. Off-peak ({stat_pick})")
-                rush_chart(all_sub, stat)
+elif page == "Data Insights":
+    st.title("Interesting Insights")
 
-with tab_data:
-    t1, t2 = st.columns([1.6, 1])
-    with t1:
-        with st.container(border=True):
-            st.caption("Hourly Data (hourly_report.csv)")
-            st.dataframe(hour_sub, hide_index=True, width="stretch")
-    with t2:
-        with st.container(border=True):
-            st.caption("Dry vs. Rain Data (rain_report.csv)")
-            st.dataframe(df_rain, hide_index=True, width="stretch")
+    ins_stat = "mean"
+    hour_summary = df_hour if df_hour is not None else build_hourly_summary(df, ins_stat)
+    rain_summary = df_rain if df_rain is not None else build_rain_summary(df, ins_stat)
 
-    if df_all is not None:
-        with st.container(border=True):
-            st.caption("Camera Data (master.csv)")
-            st.dataframe(all_sub, hide_index=True, width="stretch", height=360)
+    st.subheader("Do roads have a daily pattern?")
+    with st.container(border=True):
+        peak_win, lift_val, lift_sub, repeat_val = daily_pattern_stats(df)
+        dp1, dp2, dp3 = st.columns(3)
+        dp1.metric("Peak Hour Window", peak_win, border=True)
+        dp2.metric("Rush vs. Off-Peak Lift", lift_val, delta=lift_sub, delta_color="off", border=True)
+        dp3.metric("24-Hour Repeatability", repeat_val, delta="Daily cycle", delta_color="off", border=True)
+
+        pt1, pt2, pt3 = st.tabs(["Camera Clusters", "Rush Hour vs. Off-Peak", "Compare Two Cameras"])
+        with pt1:
+            n_clust = st.slider("Number of Clusters", 2, 5, 3, key="ins_k_clusters")
+            camera_clusters_chart(df, n_clusters=n_clust)
+        with pt2:
+            _, mid, _ = st.columns([1, 1.15, 1])
+            with mid:
+                rush_chart(df, ins_stat)
+        with pt3:
+            cam_names = list(cam_map.keys())
+            p1, p2, p3 = st.columns([1.2, 1.2, 0.8])
+            with p1:
+                cam_a = st.selectbox("Camera A", cam_names, index=0, key="ins_cam_a")
+            with p2:
+                cam_b = st.selectbox("Camera B", cam_names, index=1 if len(cam_names) > 1 else 0, key="ins_cam_b")
+            with p3:
+                cmp_target = st.selectbox("Metric", ["NO2", "CO", "PM2.5", "Vehicles"], key="cmp_target")
+            compare_chart(df, cam_map[cam_a], cam_map[cam_b], cam_a, cam_b, cmp_target)
+    report_note("Placeholder: explain distinct daily road rhythms (e.g., busy vs. non-busy corridors, rush-hour surges).")
+
+    st.subheader("How long does it take for traffic to show up as pollution?")
+    with st.container(border=True):
+        max_lag = st.slider("Max Lag Window (Hours)", 3, 12, 6, key="ins_max_lag")
+        traffic_lag_chart(df, max_lag=max_lag)
+    report_note("Placeholder: document the observed lag in hours between peak vehicle counts and peak NO2, CO, or PM2.5.")
+
+    st.subheader("Does rain have any effect?")
+    with st.container(border=True):
+        if rain_summary is not None and len(rain_summary) >= 2:
+            dry = rain_summary[rain_summary["raining"] == False].iloc[0]
+            wet = rain_summary[rain_summary["raining"] == True].iloc[0]
+            rc1, rc2, rc3, rc4 = st.columns(4)
+            rc1.metric("Vehicles (Rain)", f"{wet[f'avg_vehicles_{ins_stat}']:.2f}", delta=diff_pct(wet[f"avg_vehicles_{ins_stat}"], dry[f"avg_vehicles_{ins_stat}"]), delta_color="inverse", border=True)
+            rc2.metric("NO2 (Rain)", f"{wet[f'no2_{ins_stat}']:.2f}", delta=diff_pct(wet[f"no2_{ins_stat}"], dry[f"no2_{ins_stat}"]), delta_color="inverse", border=True)
+            rc3.metric("CO (Rain)", f"{wet[f'co_{ins_stat}']:.1f}", delta=diff_pct(wet[f"co_{ins_stat}"], dry[f"co_{ins_stat}"]), delta_color="inverse", border=True)
+            rc4.metric("PM2.5 (Rain)", f"{wet[f'pm2_5_{ins_stat}']:.2f}", delta=diff_pct(wet[f"pm2_5_{ins_stat}"], dry[f"pm2_5_{ins_stat}"]), delta_color="inverse", border=True)
+
+        wl, wr = st.columns(2)
+        with wl:
+            st.caption("Dry vs. Rain (Mean)")
+            rain_chart(rain_summary, ins_stat)
+        with wr:
+            st.caption("Hourly Rain & Wind (Mean)")
+            weather_chart(hour_summary, ins_stat)
+    report_note("Placeholder: discuss whether rainfall washes out particulates or worsens road congestion and emissions.")
+
+    st.subheader("What actually drives each pollutant the most?")
+    with st.container(border=True):
+        dl, dr = st.columns(2)
+        with dl:
+            st.caption("Citywide Feature Correlation Matrix")
+            corr_matrix_chart(df)
+        with dr:
+            st.caption("Daytime Traffic vs. NO2 (Mean)")
+            scatter_chart(hour_summary, "NO2", ins_stat)
+    report_note("Placeholder: compare the relative influence of traffic volume, wind speed, rain, and elevation across pollutants.")
+
+    st.subheader("Why do night time drop car count but pollution still rise?")
+    with st.container(border=True):
+        nc_sel, _ = st.columns([1.1, 2.0])
+        with nc_sel:
+            night_pollutant = st.segmented_control("Pollutant", ["NO2", "CO", "PM2.5"], default="NO2", key="night_pollutant") or "NO2"
+        nl, nr = st.columns([1.25, 1])
+        with nl:
+            st.caption(f"Hourly {night_pollutant} vs. Detected Vehicles (Mean)")
+            hourly_chart(hour_summary, night_pollutant, ins_stat)
+        with nr:
+            st.caption("Average YOLO Detection Confidence by Hour")
+            confidence_hour_chart(df)
+        if "mean_conf" in df.columns and "is_night" in df.columns:
+            day_c = df[~df["is_night"].astype(bool)]["mean_conf"].mean()
+            night_c = df[df["is_night"].astype(bool)]["mean_conf"].mean()
+            st.caption(f"After 18:00 (shaded): YOLO average confidence drops from {day_c:.3f} (daytime) to {night_c:.3f} (night), undercounting vehicles even while evening emissions climb.")
+    report_note("Placeholder: explain low-light camera glare/under-detection bias and evening atmospheric boundary-layer trapping.")
+
+
+elif page == "Prediction":
+    st.title("Prediction")
+
+    st.subheader("Prediction Model")
+    with st.container(border=True):
+        slot_box("Model Architecture & Interactive Simulator", "Plug in model summary, train/test split overview, and scenario controls from data_sci here.", height=300)
+    report_note("Placeholder: describe target variables, input features, model choice, and evaluation setup.")
+
+    st.subheader("Can we predict air quality at a road the model has never seen?")
+    with st.container(border=True):
+        slot_box("Spatial Generalization (Unseen Cameras)", "Plug in GroupKFold / unseen-camera R², MAE, RMSE metrics and actual-vs-predicted plot here.", height=260)
+    report_note("Placeholder: evaluate how well the model generalizes spatially to cameras held out during training.")
+
+    st.subheader("Is the model actually better than a simple guess?")
+    with st.container(border=True):
+        slot_box("Model vs. Baseline Comparison", "Plug in comparison table/bar chart against persistence and camera-hour average baselines here.", height=260)
+    report_note("Placeholder: compare ML error against naive baselines to quantify real predictive lift.")
+
+    st.subheader("What matters most when predicting pollution?")
+    with st.container(border=True):
+        slot_box("Feature Importance", "Plug in permutation importance or SHAP feature ranking chart here.", height=260)
+    report_note("Placeholder: interpret the strongest traffic, temporal, meteorological, and spatial predictors.")
+
+    st.subheader("When and where does the model get it wrong?")
+    with st.container(border=True):
+        slot_box("Error Analysis (By Hour & By Camera)", "Plug in MAE by hour of day and per-camera error distribution plots here.", height=260)
+    report_note("Placeholder: discuss error spikes (e.g., low-light evening hours or outlier intersections) and model limitations.")

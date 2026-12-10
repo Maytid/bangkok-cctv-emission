@@ -10,8 +10,45 @@ header[data-testid="stHeader"] {
 
 .block-container {
     padding-top: 2rem;
-    padding-bottom: 2rem;
+    padding-bottom: 2.5rem;
     max-width: 1380px;
+}
+
+section[data-testid="stSidebar"] {
+    background-color: #0D0D10;
+    border-right: 1px solid #27272A;
+}
+
+section[data-testid="stSidebar"] h1 {
+    font-size: 1.2rem !important;
+    margin-bottom: 0.75rem !important;
+}
+
+section[data-testid="stSidebar"] button {
+    justify-content: flex-start !important;
+    border-radius: 8px !important;
+    font-weight: 500 !important;
+    transition: background-color 0.15s ease, border-color 0.15s ease !important;
+}
+
+section[data-testid="stSidebar"] button[kind="secondary"],
+section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"] {
+    background-color: transparent !important;
+    border: 1px solid transparent !important;
+    color: #A1A1AA !important;
+}
+
+section[data-testid="stSidebar"] button[kind="secondary"]:hover,
+section[data-testid="stSidebar"] button[data-testid="stBaseButton-secondary"]:hover {
+    background-color: #18181B !important;
+    color: #F4F4F5 !important;
+}
+
+section[data-testid="stSidebar"] button[kind="primary"],
+section[data-testid="stSidebar"] button[data-testid="stBaseButton-primary"] {
+    background-color: rgba(245, 158, 11, 0.14) !important;
+    border: 1px solid #F59E0B !important;
+    color: #FDE68A !important;
 }
 
 h1 {
@@ -36,19 +73,19 @@ div[data-testid="stMetric"] {
 
 div[data-testid="stMetricLabel"] {
     color: #A1A1AA !important;
-    font-size: 0.8rem !important;
+    font-size: 0.78rem !important;
     text-transform: uppercase;
     letter-spacing: 0.04em;
 }
 
 div[data-testid="stMetricValue"] {
-    font-size: 1.8rem !important;
+    font-size: 1.75rem !important;
     font-weight: 600 !important;
 }
 
 div[data-testid="stMetricDelta"] {
     position: absolute !important;
-    bottom: 1.15rem !important;
+    bottom: 1.1rem !important;
     right: 1.2rem !important;
     margin: 0 !important;
 }
@@ -176,4 +213,53 @@ div[data-testid="stButtonGroup"] [role="radiogroup"] button:is([aria-checked="tr
 
 div[data-testid="stSelectbox"] div[data-baseweb="select"] > div {
     min-height: 46px !important;
+}
+
+.slot-box {
+    border: 1px dashed #3F3F46;
+    border-radius: 10px;
+    background-color: #0C0C0F;
+    padding: 1.25rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    gap: 0.3rem;
+}
+
+.slot-title {
+    color: #E4E4E7;
+    font-size: 0.92rem;
+    font-weight: 500;
+}
+
+.slot-sub {
+    color: #71717A;
+    font-size: 0.82rem;
+    max-width: 520px;
+}
+
+.report-note {
+    background-color: #141417;
+    border: 1px solid #27272A;
+    border-left: 3px solid #F59E0B;
+    border-radius: 8px;
+    padding: 0.85rem 1.1rem;
+    margin-top: 0.6rem;
+}
+
+.report-note .rn-label {
+    color: #F59E0B;
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    margin-bottom: 0.25rem;
+}
+
+.report-note .rn-text {
+    color: #A1A1AA;
+    font-size: 0.86rem;
+    line-height: 1.55;
 }
