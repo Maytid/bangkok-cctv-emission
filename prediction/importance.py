@@ -9,6 +9,8 @@ from sklearn.metrics import make_scorer
 from sklearn.model_selection import GroupShuffleSplit
 
 df = pd.read_csv("../YOLO/data_prep/data/master.csv")
+# night time data cannot be trusted
+df = df[df["is_night"] == False].reset_index(drop=True)
 
 X = df[training.FEATURES]
 
@@ -34,7 +36,6 @@ for target in TARGETS:
     y_train, y_test = y.loc[train_idx], y.loc[test_idx]
 
     model = HistGradientBoostingRegressor(**optuna_tuned_models[target].get_params())
-    print("\n")
     print(model)
     model.fit(X_train, y_train)
 
