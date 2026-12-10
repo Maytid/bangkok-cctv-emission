@@ -55,7 +55,7 @@ def get_prediction_data(folder=str(DATA_DIR)):
 def get_trained_models(folder=str(DATA_DIR)):
     candidates = [
         os.path.join(folder, "models.pkl"),
-        str(BASE_DIR / "models.pkl"),
+        str(DATA_DIR / "models.pkl"),
     ]
     for p in candidates:
         if os.path.exists(p):
