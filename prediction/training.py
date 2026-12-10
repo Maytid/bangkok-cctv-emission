@@ -20,8 +20,8 @@ FEATURES = [
     "latitude",
     "longitude",
     "hour",
-    "is_weekday",
-    "is_raining",
+    # "is_weekday",
+    # "is_raining",
     "is_rush_hour",
     "is_night",
 ]
