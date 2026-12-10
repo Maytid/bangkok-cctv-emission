@@ -1,0 +1,45 @@
+HistGradientBoostingRegressor(early_stopping=True,
+                              learning_rate=0.0011460497809226732, max_iter=103,
+                              max_leaf_nodes=127, min_samples_leaf=27,
+                              random_state=42)
+
+=== LOGGED_pm2_5 ===
+MAE (original units): 3.3856
+           feature  perm_importance  perm_std
+rank                                         
+1          rain_mm           0.0022    0.0015
+2      elevation_m           0.0015    0.0019
+3       is_raining           0.0000    0.0000
+4       is_weekday           0.0000    0.0000
+5        mean_conf          -0.0012    0.0013
+6     avg_vehicles          -0.0018    0.0017
+HistGradientBoostingRegressor(early_stopping=True,
+                              learning_rate=0.0015333958523751018, max_iter=269,
+                              max_leaf_nodes=63, min_samples_leaf=41,
+                              random_state=42)
+
+=== LOGGED_no2 ===
+MAE (original units): 5.4839
+           feature  perm_importance  perm_std
+rank                                         
+1          rain_mm           0.0732    0.0113
+2     avg_vehicles           0.0321    0.0102
+3      elevation_m           0.0308    0.0128
+4        mean_conf           0.0117    0.0044
+5       is_weekday           0.0000    0.0000
+6       is_raining           0.0000    0.0000
+HistGradientBoostingRegressor(early_stopping=True,
+                              learning_rate=0.0010950864797993518, max_iter=124,
+                              max_leaf_nodes=63, min_samples_leaf=47,
+                              random_state=42)
+
+=== LOGGED_co ===
+MAE (original units): 301.6294
+           feature  perm_importance  perm_std
+rank                                         
+1     avg_vehicles           1.7343    0.3415
+2        mean_conf           1.6534    0.1873
+3          rain_mm           0.8136    0.3593
+4      elevation_m           0.2557    0.0765
+5       is_weekday           0.0000    0.0000
+6       is_raining           0.0000    0.0000
