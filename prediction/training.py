@@ -7,22 +7,21 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.metrics import make_scorer, mean_absolute_error
 from sklearn.model_selection import GroupKFold, cross_val_score
 
-df = pd.read_csv("../archive/master.csv")
+df = pd.read_csv("../YOLO/data_prep/data/master.csv")
 dates = pd.to_datetime(df["date"])
 
-df["is_weekend"] = (dates.dt.day_of_week >= 5).astype(int)
-df["is_rush_hour"] = df["hour"].isin([7, 8, 9, 16, 17, 18, 19]).astype(int)
-df["is_night"] = (df["hour"] >= 18).astype(int)
 
 FEATURES = [
     "avg_vehicles",
     "rain_mm",
+    "mean_conf",
     "wind_speed_kmh",
     "elevation_m",
     "latitude",
     "longitude",
     "hour",
-    "is_weekend",
+    "is_weekday",
+    "is_raining",
     "is_rush_hour",
     "is_night",
 ]
@@ -73,28 +72,36 @@ def make_objective(y: pd.Series):
     return objective
 
 
-optuna.logging.set_verbosity(optuna.logging.WARNING)
+def main():
+    optuna.logging.set_verbosity(optuna.logging.WARNING)
 
-models = {}  # to store multiple models
+    models = {}  # to store multiple models
 
-# tune + fit a model for each target
-for target in [f"LOGGED_{name}" for name in TARGETS]:
-    y = df[target]
+    # tune + fit a model for each target
+    for target in [f"LOGGED_{name}" for name in TARGETS]:
+        y = df[target]
 
-    study = optuna.create_study(
-        direction="minimize", sampler=optuna.samplers.TPESampler(seed=42)
-    )
-    study.optimize(make_objective(y), n_trials=100, show_progress_bar=True, n_jobs=-1)
+        study = optuna.create_study(
+            direction="minimize", sampler=optuna.samplers.TPESampler(seed=42)
+        )
+        study.optimize(
+            make_objective(y), n_trials=100, show_progress_bar=True, n_jobs=-1
+        )
 
-    print(
-        f"{target.upper():5s} -> CV unlog_MAE: {study.best_value:.3f} | {study.best_params}\n"
-    )
+        print(
+            f"{target.upper():5s} -> CV unlog_MAE: {study.best_value:.3f} | {study.best_params}\n"
+        )
 
-    # refit the best params on the full dataset (mirrors GridSearchCV refit=True)
-    best_model = HistGradientBoostingRegressor(random_state=42, **study.best_params)
-    best_model.fit(X, y)
-    models[target] = best_model
+        # refit the best params on the full dataset (mirrors GridSearchCV refit=True)
+        best_model = HistGradientBoostingRegressor(random_state=42, **study.best_params)
+        best_model.fit(X, y)
+        models[target] = best_model
 
-# save all 3 final models into one pickle file
-with open("models.pkl", "wb") as f:
-    pickle.dump(models, f)
+    # save all 3 final models into one pickle file
+    with open("models.pkl", "wb") as f:
+        pickle.dump(models, f)
+
+
+if __name__ == "__main__":
+    # print("THIS IS WITH mean_conf AND is_raining")
+    main()
