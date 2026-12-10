@@ -44,27 +44,30 @@ def plot_cols(
     return fig, axes
 
 
-NO_NIGHTS = True
+NO_NIGHTS = False
 
 if NO_NIGHTS:
     print("no nights")
     df: pd.DataFrame = pd.read_csv(
-        "../YOLO/data_prep/data/[no_nights]master_grouped_daily.csv",
+        "../YOLO/data_prep/data/master.csv",
         dtype={"camera_id": str},
     )
+    df = df[df["is_night"] == False].reset_index(drop=True)
+
     print(df.describe())
     print(df.skew(numeric_only=True))
-    fig, axes = plot_cols(df, title="[no_nights]master_grouped_daily.csv")
+    fig, axes = plot_cols(df, title="[no_nights] master.csv")
     fig.savefig("[no_nights]distributions.png", dpi=200, bbox_inches="tight")
 else:
     print("full")
     df: pd.DataFrame = pd.read_csv(
-        "../YOLO/data_prep/data/[full]master_grouped_daily.csv",
+        "../YOLO/data_prep/data/master.csv",
         dtype={"camera_id": str},
     )
+
     print(df.describe())
     print(df.skew(numeric_only=True))
-    fig, axes = plot_cols(df, title="[full]master_grouped_daily.csv")
+    fig, axes = plot_cols(df, title="[full] master.csv")
     fig.savefig("[full]distributions.png", dpi=200, bbox_inches="tight")
 
 plt.show()

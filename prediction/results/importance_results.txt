@@ -1,59 +1,56 @@
 TransformedTargetRegressor(func=<ufunc 'log'>, inverse_func=<ufunc 'exp'>,
                            regressor=HistGradientBoostingRegressor(early_stopping=True,
-                                                                   learning_rate=0.002309739848155613,
-                                                                   max_iter=203,
-                                                                   max_leaf_nodes=63,
-                                                                   min_samples_leaf=28,
+                                                                   learning_rate=0.004031878697941905,
+                                                                   max_iter=189,
+                                                                   max_leaf_nodes=15,
+                                                                   min_samples_leaf=31,
                                                                    random_state=42))
 === pm2_5 ===
-MAE (original units): 3.4292
+MAE (original units): 3.4006
              feature  perm_importance  perm_std
 rank                                           
-1           latitude           0.0455    0.0075
-2               hour           0.0293    0.0049
-3       is_rush_hour           0.0068    0.0030
-4        elevation_m           0.0000    0.0000
+1           latitude           0.0883    0.0096
+2               hour           0.0537    0.0036
+3       is_rush_hour           0.0297    0.0043
+4       avg_vehicles           0.0000    0.0000
 5          mean_conf           0.0000    0.0000
-6       avg_vehicles          -0.0003    0.0001
-7            rain_mm          -0.0029    0.0030
-8          longitude          -0.0054    0.0012
-9     wind_speed_kmh          -0.0397    0.0042
+6          longitude          -0.0022    0.0006
+7     wind_speed_kmh          -0.0037    0.0046
+8            rain_mm          -0.0039    0.0020
 TransformedTargetRegressor(func=<ufunc 'log'>, inverse_func=<ufunc 'exp'>,
                            regressor=HistGradientBoostingRegressor(early_stopping=True,
-                                                                   learning_rate=0.0010696353538266284,
-                                                                   max_iter=356,
-                                                                   max_leaf_nodes=63,
-                                                                   min_samples_leaf=48,
+                                                                   learning_rate=0.002325690717061875,
+                                                                   max_iter=222,
+                                                                   max_leaf_nodes=15,
+                                                                   min_samples_leaf=16,
                                                                    random_state=42))
 === no2 ===
-MAE (original units): 4.7305
+MAE (original units): 4.7105
              feature  perm_importance  perm_std
 rank                                           
-1       is_rush_hour           0.0720    0.0054
-2               hour           0.0091    0.0071
-3          mean_conf           0.0004    0.0001
-4       avg_vehicles           0.0000    0.0001
-5        elevation_m           0.0000    0.0000
-6          longitude          -0.0015    0.0008
-7           latitude          -0.0136    0.0097
-8            rain_mm          -0.0513    0.0041
-9     wind_speed_kmh          -0.1092    0.0044
+1       is_rush_hour           0.0820    0.0089
+2               hour           0.0461    0.0079
+3           latitude           0.0187    0.0115
+4       avg_vehicles           0.0000    0.0000
+5          mean_conf           0.0000    0.0000
+6          longitude          -0.0005    0.0001
+7            rain_mm          -0.0113    0.0037
+8     wind_speed_kmh          -0.0419    0.0060
 TransformedTargetRegressor(func=<ufunc 'log'>, inverse_func=<ufunc 'exp'>,
                            regressor=HistGradientBoostingRegressor(early_stopping=True,
-                                                                   learning_rate=0.008329537917097798,
-                                                                   max_iter=183,
-                                                                   min_samples_leaf=11,
+                                                                   learning_rate=0.0046946802485339795,
+                                                                   max_iter=416,
+                                                                   min_samples_leaf=47,
                                                                    random_state=42))
 === co ===
-MAE (original units): 201.9722
+MAE (original units): 200.5792
              feature  perm_importance  perm_std
 rank                                           
-1     wind_speed_kmh          19.8027    1.7742
-2               hour          16.0192    2.3791
-3          longitude          15.6130    1.1782
-4            rain_mm           9.0166    0.7771
-5           latitude           9.0014    0.8910
-6       is_rush_hour           1.8646    0.2883
-7       avg_vehicles           0.0000    0.0000
-8        elevation_m           0.0000    0.0000
-9          mean_conf           0.0000    0.0000
+1     wind_speed_kmh          19.8689    1.8295
+2          longitude          18.7568    1.4007
+3               hour          18.1386    2.5716
+4           latitude           8.7199    1.0151
+5            rain_mm           7.4727    0.9266
+6       is_rush_hour           2.1482    0.3613
+7          mean_conf           0.0000    0.0000
+8       avg_vehicles           0.0000    0.0000

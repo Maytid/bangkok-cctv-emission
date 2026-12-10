@@ -13,7 +13,6 @@ FEATURES = [
     "rain_mm",
     "mean_conf",
     "wind_speed_kmh",
-    "elevation_m",
     "latitude",
     "longitude",
     "hour",
@@ -94,9 +93,6 @@ def make_objective(y: pd.Series):
 
 
 def main():
-    baselines()
-    return
-
     optuna.logging.set_verbosity(optuna.logging.WARNING)
 
     models = {}  # to store multiple models
@@ -120,6 +116,8 @@ def main():
         best_model = make_model(**study.best_params)
         best_model.fit(X, y)
         models[target] = best_model
+
+    baselines()
 
     # save all 3 final models into one pickle file
     with open("models.pkl", "wb") as f:
