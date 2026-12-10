@@ -8,9 +8,7 @@ from sklearn.inspection import permutation_importance
 from sklearn.metrics import make_scorer
 from sklearn.model_selection import GroupShuffleSplit
 
-df = pd.read_csv("../YOLO/data_prep/data/master.csv")
-# night time data cannot be trusted
-df = df[df["is_night"] == False].reset_index(drop=True)
+df = training.get_data()
 
 X = df[training.FEATURES]
 

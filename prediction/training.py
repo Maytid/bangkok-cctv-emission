@@ -7,12 +7,6 @@ from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.metrics import make_scorer, mean_absolute_error
 from sklearn.model_selection import GroupKFold, cross_val_score
 
-df = pd.read_csv("../YOLO/data_prep/data/master.csv")
-dates = pd.to_datetime(df["date"])
-
-# night time data cannot be trusted
-df = df[df["is_night"] == False]
-
 FEATURES = [
     "avg_vehicles",
     "rain_mm",
@@ -22,16 +16,25 @@ FEATURES = [
     "latitude",
     "longitude",
     "hour",
-    # "is_weekday",
-    # "is_raining",
     "is_rush_hour",
-    # "is_night",
 ]
 
 TARGETS = ["pm2_5", "no2", "co"]
 
-for col in TARGETS:
-    df[f"LOGGED_{col}"] = np.log(df[col])
+
+def get_data() -> pd.DataFrame:
+    df: pd.DataFrame = pd.read_csv("../YOLO/data_prep/data/master.csv")
+
+    # night time data cannot be trusted
+    df = df[df["is_night"] == False].reset_index(drop=True)
+
+    for col in TARGETS:
+        df[f"LOGGED_{col}"] = np.log(df[col])
+
+    return df
+
+
+df = get_data()
 
 X = df[FEATURES]
 cv_strategy = GroupKFold(n_splits=5)
